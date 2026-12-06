@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f3d3a">
+<title>Agenda DPE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sóbrio, institucional, prático — ferramenta de trabalho de defensor
+   IDEA: agenda de mesa de cartório: folha do mês com carimbos coloridos por tipo de serviço
+   PICTURE: o próprio calendário do mês, grande, com os carimbos nos dias
+   COLOUR and TYPE: verde-petróleo institucional #0f3d3a, papel branco, acento âmbar; Public Sans
+   LAYOUT: título e navegação do mês no alto, grade do mês, resumo e lista abaixo; folha inferior para marcar o dia */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f5,#0c1514);--paper:light-dark(#fff,#13201f);--ink:light-dark(#10201f,#e6efed);
+--mute:light-dark(#5d6f6c,#93a7a3);--line:light-dark(#dde4e2,#24363a);--brand:light-dark(#0f3d3a,#5fc4b4);
+--brandInk:light-dark(#fff,#062421);--today:light-dark(#e8a317,#f2b84b);--we:light-dark(#f7f9f8,#101b1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--today);outline-offset:2px}
+header{background:var(--brand);color:var(--brandInk);padding:18px max(4vw,14px) 14px}
+.top{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+h1{font-size:15px;font-weight:600;margin:0;opacity:.85;flex:1 1 100%}
+.nav{display:flex;align-items:center;gap:8px;flex:1}
+.mname{font-size:clamp(24px,5vw,38px);font-weight:700;line-height:1.05;margin:0 6px;white-space:nowrap}
+.mname::first-letter{text-transform:uppercase}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);background:transparent;font-size:20px;line-height:1}
+.tb{height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--brandInk);color:var(--brand);font-weight:700}
+.sync{font-size:13px;opacity:.8}
+main{max-width:1100px;margin:auto;padding:14px max(4vw,10px) 40px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dow{font-size:13px;font-weight:600;color:var(--mute);text-align:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.day{min-height:96px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--paper);text-align:left;padding:6px;display:flex;flex-direction:column;gap:3px}
+.day:nth-child(7n){border-right:0}
+.day.we{background:var(--we)}
+.day.out{visibility:hidden}
+.day:hover{background:color-mix(in srgb,var(--brand) 7%,var(--paper))}
+.num{font-weight:700;font-size:15px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.day.today .num{background:var(--today);color:#1a1200}
+.chips{display:flex;flex-wrap:wrap;gap:3px}
+.chip{font-size:11px;font-weight:700;line-height:1;padding:4px 5px;border-radius:5px;color:#fff;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:14px 2px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-top:6px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .n{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;margin-top:2px}
+.list .row{align-items:flex-start;cursor:pointer;border-radius:8px;background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.list .d{flex:none;width:76px;font-weight:700;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);font-size:15px}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.pane{background:var(--paper);width:min(520px,100%);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px)}}
+@media(prefers-reduced-motion:reduce){.pane{animation:none}}
+@media(min-width:700px){.sheet{align-items:center}.pane{border-radius:18px}}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ph h3{margin:0;font-size:22px;flex:1}
+.ph h3::first-letter{text-transform:uppercase}
+.opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:17px}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.box{width:26px;height:26px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;flex:none;transition:background .1s}
+.opt input:checked+.box{background:var(--c);border-color:var(--c)}
+.opt input:checked+.box::after{content:"";width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.tag{margin-left:auto;font-size:12px;font-weight:700;color:var(--mute)}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts button{flex:1;height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:600}
+.acts .ok{background:var(--brand);color:var(--brandInk);border:0}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .nav{flex:1 1 100%}.nav .mname{flex:1;text-align:center}
+ .day{min-height:64px;padding:3px}
+ .num{width:24px;height:24px;font-size:13px}
+ .chip{font-size:0;padding:0;width:9px;height:9px;border-radius:50%}
+ .chips{gap:2px}
+ .dow{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header><div class="top">
+ <h1>Agenda DPE</h1>
+ <div class="nav">
+  <button class="ib" id="prev" aria-label="Mês anterior">‹</button>
+  <h2 class="mname" id="mname" aria-live="polite">Mês</h2>
+  <button class="ib" id="next" aria-label="Próximo mês">›</button>
+ </div>
+ <button class="tb" id="hoje">Hoje</button>
+ <span class="sync" id="sync">Salvo neste aparelho</span>
+</div></header>
+<main>
+ <div class="grid" id="grid" role="grid"></div>
+ <div class="legend" id="legend"></div>
+ <div class="cols">
+  <section class="card"><h2>Resumo do mês</h2><div id="sum"></div></section>
+  <section class="card list"><h2>Dias marcados</h2><div id="list"></div></section>
+ </div>
+</main>
+<div class="sheet" id="sheet" aria-hidden="true">
+ <div class="pane" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="ph"><h3 id="dtitle">Dia</h3><button class="ib" id="close" aria-label="Fechar" style="border-color:var(--line)">✕</button></div>
+  <div id="opts"></div>
+  <div class="acts"><button id="clear">Limpar dia</button><button class="ok" id="done">Concluir</button></div>
+ </div>
+</div>
+<script>
+{
+const OPTS=[
+ {n:"Custódia",s:"CUS",c:"#6b4fbb"},
+ {n:"ANPP manhã",s:"ANPP M",c:"#1f78b4"},
+ {n:"ANPP tarde",s:"ANPP T",c:"#0b4f80"},
+ {n:"Plantão CJ",s:"CJ",c:"#c2410c"},
+ {n:"Plantão presencial",s:"PP",c:"#b91c1c"},
+ {n:"Plantão remoto manhã",s:"PR M",c:"#15803d"},
+ {n:"Plantão remoto tarde",s:"PR T",c:"#166534"},
+ {n:"Bras presencial",s:"BRAS",c:"#a16207"}];
+const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const DOW=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const now=new Date();let Y=now.getFullYear(),M=now.getMonth(),cur=null;
+let data={};// "AAAA-MM-DD": [índices]
+const LS="agenda-dpe-v1";
+try{data=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+let db=null,col=null;
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}};
+
+function render(){
+ $("mname").textContent=`${MESES[M]} ${Y}`;
+ const first=new Date(Y,M,1).getDay(),days=new Date(Y,M+1,0).getDate();
+ const tk=key(now.getFullYear(),now.getMonth(),now.getDate());
+ let h=DOW.map(d=>`<div class="dow">${d}</div>`).join("");
+ for(let i=0;i<first;i++)h+=`<div class="day out"></div>`;
+ for(let d=1;d<=days;d++){
+  const k=key(Y,M,d),wd=(first+d-1)%7,sel=data[k]||[];
+  const lbl=`${d} de ${MESES[M]}`+(sel.length?": "+sel.map(i=>OPTS[i].n).join(", "):"");
+  h+=`<button class="day${wd==0||wd==6?" we":""}${k==tk?" today":""}" data-k="${k}" aria-label="${lbl}"><span class="num">${d}</span><span class="chips">${sel.map(i=>`<span class="chip" style="background:${OPTS[i].c}">${OPTS[i].s}</span>`).join("")}</span></button>`;
+ }
+ $("grid").innerHTML=h;
+ const pre=`${Y}-${pad(M+1)}-`,cnt=OPTS.map(()=>0),marked=[];
+ Object.keys(data).filter(k=>k.startsWith(pre)&&data[k].length).sort().forEach(k=>{data[k].forEach(i=>cnt[i]++);marked.push(k)});
+ const mx=Math.max(1,...cnt);
+ $("sum").innerHTML=OPTS.map((o,i)=>`<div class="row" style="display:block"><div style="display:flex;gap:10px"><span>${o.n}</span><span class="n" style="margin-left:auto">${cnt[i]}</span></div><div class="bar" style="width:${cnt[i]/mx*100}%;background:${o.c};opacity:${cnt[i]?1:0}"></div></div>`).join("")+
+  `<div class="row"><strong>Total</strong><span class="n">${cnt.reduce((a,b)=>a+b,0)}</span></div>`;
+ $("list").innerHTML=marked.length?marked.map(k=>{const d=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8));
+  return `<button class="row" data-k="${k}"><span class="d">${pad(d.getDate())} ${DOW[d.getDay()].toLowerCase()}</span><span class="chips">${data[k].map(i=>`<span class="chip" style="background:${OPTS[i].c};font-size:12px;width:auto;height:auto;padding:4px 6px;border-radius:5px">${OPTS[i].n}</span>`).join("")}</span></button>`}).join("")
+  :`<p class="empty">Nenhum dia marcado neste mês. Toque em um dia do calendário para adicionar.</p>`;
+}
+$("legend").innerHTML=OPTS.map(o=>`<span><span class="chip" style="background:${o.c}">${o.s}</span>${o.n}</span>`).join("");
+
+function open(k){
+ cur=k;const [y,m,d]=k.split("-").map(Number),dt=new Date(y,m-1,d);
+ $("dtitle").textContent=`${DOW[dt.getDay()].toLowerCase()}, ${d} de ${MESES[m-1]}`;
+ const sel=data[k]||[];
+ $("opts").innerHTML=OPTS.map((o,i)=>`<label class="opt" style="--c:${o.c}"><input type="checkbox" value="${i}"${sel.includes(i)?" checked":""}><span class="box"></span>${o.n}<span class="tag">${o.s}</span></label>`).join("");
+ $("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+ setTimeout(()=>$("opts").querySelector("input")?.focus({preventScroll:true}),30);
+}
+function close(){
+ $("sheet").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");
+ const back=cur&&document.querySelector(`.day[data-k="${cur}"]`);cur=null;back&&back.focus();
+}
+function setDay(k,arr){
+ arr=[...new Set(arr)].sort((a,b)=>a-b);
+ if(arr.length)data[k]=arr;else delete data[k];
+ saveLocal();render();push(k.slice(0,7));
+}
+$("opts").addEventListener("change",()=>{if(!cur)return;setDay(cur,[...$("opts").querySelectorAll("input:checked")].map(x=>+x.value))});
+$("clear").onclick=()=>{if(!cur)return;$("opts").querySelectorAll("input").forEach(x=>x.checked=false);setDay(cur,[])};
+$("done").onclick=close;$("close").onclick=close;
+$("sheet").addEventListener("click",e=>{if(e.target.id=="sheet")close()});
+document.addEventListener("keydown",e=>{
+ if(e.key=="Escape"&&cur)close();
+ else if(!cur&&e.key=="ArrowLeft"&&!e.target.closest(".day"))go(-1);
+ else if(!cur&&e.key=="ArrowRight"&&!e.target.closest(".day"))go(1);
+});
+const clk=e=>{const b=e.target.closest("[data-k]");if(b)open(b.dataset.k)};
+$("grid").addEventListener("click",clk);$("list").addEventListener("click",clk);
+function go(n){M+=n;if(M<0){M=11;Y--}if(M>11){M=0;Y++}render()}
+$("prev").onclick=()=>go(-1);$("next").onclick=()=>go(1);
+$("hoje").onclick=()=>{Y=now.getFullYear();M=now.getMonth();render()};
+let sx=null;$("grid").addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});
+$("grid").addEventListener("touchend",e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>70)go(dx<0?1:-1)});
+render();
+
+/* Sincronização na nuvem (quando aberto como artefato no Claude): um documento por mês, privado do usuário */
+const pending={};let busy={};
+async function push(mk){
+ if(!col)return;pending[mk]=true;if(busy[mk])return;
+ busy[mk]=true;
+ while(pending[mk]){pending[mk]=false;
+  const days={};Object.keys(data).filter(k=>k.startsWith(mk+"-")).forEach(k=>days[k]=data[k]);
+  try{$("sync").textContent="Salvando…";await col.doc(mk).set({days});$("sync").textContent="Salvo na nuvem"}
+  catch(e){$("sync").textContent="Salvo neste aparelho (sem conexão)"}
+ }
+ busy[mk]=false;
+}
+(async()=>{
+ try{
+  if(!window.claude||!window.claude.use)return;
+  const [d,u]=await Promise.all([window.claude.use("db"),window.claude.use("user")]);
+  if(!d||!u)return;const id=await u.id();if(!id)return;
+  db=d;col=db.collection("data/users/"+id);
+  $("sync").textContent="Sincronizando…";
+  const t=setTimeout(()=>{$("sync").textContent="Salvo neste aparelho"},10000);
+  let firstSnap=true;
+  col.onSnapshot(snap=>{
+   clearTimeout(t);
+   const remote={};
+   (snap.docs||snap).forEach(doc=>{const v=(doc.data?doc.data():doc)||{};Object.assign(remote,v.days||{})});
+   if(firstSnap){
+    if(snap.metadata&&snap.metadata.fromCache)return;
+    firstSnap=false;
+    // primeira vez na nuvem: envia o que já estava marcado neste aparelho
+    if(!Object.keys(remote).length&&Object.keys(data).length){
+     new Set(Object.keys(data).map(k=>k.slice(0,7))).forEach(push);render();
+    }else{data=remote;saveLocal();render()}
+   }else{data=remote;saveLocal();if(!cur)render()}
+   $("sync").textContent="Salvo na nuvem";
+  },()=>{clearTimeout(t);$("sync").textContent="Salvo neste aparelho"});
+ }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
