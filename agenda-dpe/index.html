@@ -78,9 +78,9 @@ h2{font-size:18px;margin:0 0 10px}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){
  .nav{flex:1 1 100%}.nav .mname{flex:1;text-align:center}
- .day{min-height:64px;padding:3px}
+ .day{min-height:72px;padding:3px}
  .num{width:24px;height:24px;font-size:13px}
- .chip{font-size:0;padding:0;width:9px;height:9px;border-radius:50%}
+ .chip{font-size:10px;padding:2px 3px;border-radius:4px;letter-spacing:-.2px}
  .chips{gap:2px}
  .dow{font-size:12px}
 }
@@ -123,13 +123,13 @@ h2{font-size:18px;margin:0 0 10px}
 {
 const OPTS=[
  {n:"Custódia",s:"CUS",c:"#6b4fbb"},
- {n:"ANPP manhã",s:"ANPP M",c:"#1f78b4"},
- {n:"ANPP tarde",s:"ANPP T",c:"#0b4f80"},
+ {n:"ANPP manhã",s:"AM",c:"#1f78b4"},
+ {n:"ANPP tarde",s:"AT",c:"#0b4f80"},
  {n:"Plantão CJ",s:"CJ",c:"#c2410c"},
  {n:"Plantão presencial",s:"PP",c:"#b91c1c"},
- {n:"Plantão remoto manhã",s:"PR M",c:"#15803d"},
- {n:"Plantão remoto tarde",s:"PR T",c:"#166534"},
- {n:"Bras presencial",s:"BRAS",c:"#a16207"}];
+ {n:"Plantão remoto manhã",s:"RM",c:"#15803d"},
+ {n:"Plantão remoto tarde",s:"RT",c:"#166534"},
+ {n:"Bras presencial",s:"BR",c:"#a16207"}];
 const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const DOW=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const $=id=>document.getElementById(id);
