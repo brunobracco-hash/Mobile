@@ -55,6 +55,8 @@ h2{font-size:18px;margin:0 0 10px}
 .list .row{align-items:flex-start;cursor:pointer;border-radius:8px;background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .list .d{flex:none;width:76px;font-weight:700;font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:15px}
+.note{font-size:12px;line-height:1.25;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#otxt{width:100%;margin-top:10px;font:16px/1.4 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .bk{margin-top:16px}.bk summary{font-weight:700;font-size:18px;cursor:pointer;min-height:32px}
 .bk textarea{width:100%;font:13px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -82,6 +84,7 @@ h2{font-size:18px;margin:0 0 10px}
  .num{width:24px;height:24px;font-size:13px}
  .chip{font-size:10px;padding:2px 3px;border-radius:4px;letter-spacing:-.2px}
  .chips{gap:2px}
+ .note{display:none}
  .dow{font-size:12px}
 }
 </style>
@@ -129,7 +132,9 @@ const OPTS=[
  {n:"Plantão presencial",s:"PP",c:"#b91c1c"},
  {n:"Plantão remoto manhã",s:"RM",c:"#15803d"},
  {n:"Plantão remoto tarde",s:"RT",c:"#166534"},
- {n:"Bras presencial",s:"BR",c:"#a16207"}];
+ {n:"Bras presencial",s:"BR",c:"#a16207"},
+ {n:"Outros",s:"OUT",c:"#475569"}];
+const OUT=8;
 const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const DOW=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const $=id=>document.getElementById(id);
@@ -137,10 +142,14 @@ const pad=n=>String(n).padStart(2,"0");
 const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
 const now=new Date();let Y=now.getFullYear(),M=now.getMonth(),cur=null;
 let data={};// "AAAA-MM-DD": [índices]
-const LS="agenda-dpe-v1";
+let txt={};// "AAAA-MM-DD": texto do compromisso em "Outros"
+const LS="agenda-dpe-v1",LST="agenda-dpe-txt";
 try{data=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+try{txt=JSON.parse(localStorage.getItem(LST))||{}}catch(e){}
 let db=null,col=null;
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(data));localStorage.setItem(LST,JSON.stringify(txt))}catch(e){}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const nome=(i,k)=>i==OUT&&txt[k]?`Outros: ${txt[k]}`:OPTS[i].n;
 
 function render(){
  $("mname").textContent=`${MESES[M]} ${Y}`;
@@ -150,8 +159,9 @@ function render(){
  for(let i=0;i<first;i++)h+=`<div class="day out"></div>`;
  for(let d=1;d<=days;d++){
   const k=key(Y,M,d),wd=(first+d-1)%7,sel=data[k]||[];
-  const lbl=`${d} de ${MESES[M]}`+(sel.length?": "+sel.map(i=>OPTS[i].n).join(", "):"");
-  h+=`<button class="day${wd==0||wd==6?" we":""}${k==tk?" today":""}" data-k="${k}" aria-label="${lbl}"><span class="num">${d}</span><span class="chips">${sel.map(i=>`<span class="chip" style="background:${OPTS[i].c}">${OPTS[i].s}</span>`).join("")}</span></button>`;
+  const lbl=esc(`${d} de ${MESES[M]}`+(sel.length?": "+sel.map(i=>nome(i,k)).join(", "):""));
+  const nt=sel.includes(OUT)&&txt[k]?`<span class="note">${esc(txt[k])}</span>`:"";
+  h+=`<button class="day${wd==0||wd==6?" we":""}${k==tk?" today":""}" data-k="${k}" aria-label="${lbl}"><span class="num">${d}</span><span class="chips">${sel.map(i=>`<span class="chip" style="background:${OPTS[i].c}">${OPTS[i].s}</span>`).join("")}</span>${nt}</button>`;
  }
  $("grid").innerHTML=h;
  const pre=`${Y}-${pad(M+1)}-`,cnt=OPTS.map(()=>0),marked=[];
@@ -160,7 +170,7 @@ function render(){
  $("sum").innerHTML=OPTS.map((o,i)=>`<div class="row" style="display:block"><div style="display:flex;gap:10px"><span>${o.n}</span><span class="n" style="margin-left:auto">${cnt[i]}</span></div><div class="bar" style="width:${cnt[i]/mx*100}%;background:${o.c};opacity:${cnt[i]?1:0}"></div></div>`).join("")+
   `<div class="row"><strong>Total</strong><span class="n">${cnt.reduce((a,b)=>a+b,0)}</span></div>`;
  $("list").innerHTML=marked.length?marked.map(k=>{const d=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8));
-  return `<button class="row" data-k="${k}"><span class="d">${pad(d.getDate())} ${DOW[d.getDay()].toLowerCase()}</span><span class="chips">${data[k].map(i=>`<span class="chip" style="background:${OPTS[i].c};font-size:12px;width:auto;height:auto;padding:4px 6px;border-radius:5px">${OPTS[i].n}</span>`).join("")}</span></button>`}).join("")
+  return `<button class="row" data-k="${k}"><span class="d">${pad(d.getDate())} ${DOW[d.getDay()].toLowerCase()}</span><span class="chips">${data[k].map(i=>`<span class="chip" style="background:${OPTS[i].c};font-size:12px;width:auto;height:auto;padding:4px 6px;border-radius:5px;white-space:normal">${esc(nome(i,k))}</span>`).join("")}</span></button>`}).join("")
   :`<p class="empty">Nenhum dia marcado neste mês. Toque em um dia do calendário para adicionar.</p>`;
 }
 $("legend").innerHTML=OPTS.map(o=>`<span><span class="chip" style="background:${o.c}">${o.s}</span>${o.n}</span>`).join("");
@@ -169,7 +179,9 @@ function open(k){
  cur=k;const [y,m,d]=k.split("-").map(Number),dt=new Date(y,m-1,d);
  $("dtitle").textContent=`${DOW[dt.getDay()].toLowerCase()}, ${d} de ${MESES[m-1]}`;
  const sel=data[k]||[];
- $("opts").innerHTML=OPTS.map((o,i)=>`<label class="opt" style="--c:${o.c}"><input type="checkbox" value="${i}"${sel.includes(i)?" checked":""}><span class="box"></span>${o.n}<span class="tag">${o.s}</span></label>`).join("");
+ $("opts").innerHTML=OPTS.map((o,i)=>`<label class="opt" style="--c:${o.c}"><input type="checkbox" value="${i}"${sel.includes(i)?" checked":""}><span class="box"></span>${o.n}<span class="tag">${o.s}</span></label>`).join("")+
+  `<textarea id="otxt" rows="2" maxlength="300" placeholder="Escreva o compromisso" aria-label="Compromisso em Outros"></textarea>`;
+ $("otxt").value=txt[k]||"";
  $("sheet").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
  setTimeout(()=>$("opts").querySelector("input")?.focus({preventScroll:true}),30);
 }
@@ -182,19 +194,30 @@ function setDay(k,arr){
  if(arr.length)data[k]=arr;else delete data[k];
  saveLocal();render();push(k.slice(0,7));
 }
-$("opts").addEventListener("change",()=>{if(!cur)return;setDay(cur,[...$("opts").querySelectorAll("input:checked")].map(x=>+x.value))});
-$("clear").onclick=()=>{if(!cur)return;$("opts").querySelectorAll("input").forEach(x=>x.checked=false);setDay(cur,[])};
+$("opts").addEventListener("change",e=>{if(!cur||e.target.id=="otxt")return;
+ const arr=[...$("opts").querySelectorAll("input:checked")].map(x=>+x.value);
+ if(!arr.includes(OUT)){delete txt[cur];$("otxt").value=""}
+ setDay(cur,arr);if(e.target.value==OUT&&e.target.checked)$("otxt").focus()});
+let tmr=null;
+$("opts").addEventListener("input",e=>{if(!cur||e.target.id!="otxt")return;
+ const k=cur,v=e.target.value.trim(),box=$("opts").querySelector(`input[value="${OUT}"]`);
+ if(v)txt[k]=e.target.value;else delete txt[k];
+ if(v&&!box.checked){box.checked=true;const a=data[k]||[];data[k]=[...a,OUT].sort((x,y)=>x-y)}
+ saveLocal();render();clearTimeout(tmr);tmr=setTimeout(()=>push(k.slice(0,7)),700)});
+$("clear").onclick=()=>{if(!cur)return;$("opts").querySelectorAll("input").forEach(x=>x.checked=false);$("otxt").value="";delete txt[cur];setDay(cur,[])};
 $("done").onclick=close;
 window.__voltar=()=>{if(cur){close();return true}return false};
-document.querySelector(".bk").addEventListener("toggle",e=>{if(e.target.open){$("bktxt").value=JSON.stringify(data);$("bkmsg").textContent=""}});
-$("bkcopy").onclick=async()=>{const t=$("bktxt");t.value=JSON.stringify(data);t.select();
+document.querySelector(".bk").addEventListener("toggle",e=>{if(e.target.open){$("bktxt").value=JSON.stringify({days:data,notes:txt});$("bkmsg").textContent=""}});
+$("bkcopy").onclick=async()=>{const t=$("bktxt");t.value=JSON.stringify({days:data,notes:txt});t.select();
  let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand("copy")}catch(e2){}}
  $("bkmsg").textContent=ok?"Copiado.":"Texto selecionado: copie pelo menu do celular."};
 $("bkrest").onclick=()=>{let v;try{v=JSON.parse($("bktxt").value)}catch(e){$("bkmsg").textContent="Texto inválido: cole a cópia inteira.";return}
- const ok=v&&typeof v=="object"&&!Array.isArray(v)&&Object.entries(v).every(([k,a])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<OPTS.length));
+ const obj=x=>x&&typeof x=="object"&&!Array.isArray(x);
+ let nv={};if(obj(v)&&obj(v.days)){nv=obj(v.notes)?v.notes:{};v=v.days}// cópias antigas traziam só os dias
+ const ok=obj(v)&&Object.values(nv).every(t=>typeof t=="string")&&Object.entries(v).every(([k,a])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<OPTS.length));
  if(!ok){$("bkmsg").textContent="Texto inválido: cole a cópia inteira.";return}
  const months=new Set([...Object.keys(data),...Object.keys(v)].map(k=>k.slice(0,7)));
- data=v;saveLocal();render();months.forEach(push);
+ data=v;txt=nv;saveLocal();render();months.forEach(push);
  $("bkmsg").textContent=(n=>`Restaurado: ${n} ${n==1?"dia marcado":"dias marcados"}.`)(Object.keys(v).length)};$("close").onclick=close;
 $("sheet").addEventListener("click",e=>{if(e.target.id=="sheet")close()});
 document.addEventListener("keydown",e=>{
@@ -217,8 +240,8 @@ async function push(mk){
  if(!col)return;pending[mk]=true;if(busy[mk])return;
  busy[mk]=true;
  while(pending[mk]){pending[mk]=false;
-  const days={};Object.keys(data).filter(k=>k.startsWith(mk+"-")).forEach(k=>days[k]=data[k]);
-  try{$("sync").textContent="Salvando…";await col.doc(mk).set({days});$("sync").textContent="Salvo na nuvem"}
+  const days={},notes={};Object.keys(data).filter(k=>k.startsWith(mk+"-")).forEach(k=>{days[k]=data[k];if(txt[k])notes[k]=txt[k]});
+  try{$("sync").textContent="Salvando…";await col.doc(mk).set({days,notes});$("sync").textContent="Salvo na nuvem"}
   catch(e){$("sync").textContent="Salvo neste aparelho (sem conexão)"}
  }
  busy[mk]=false;
@@ -234,16 +257,16 @@ async function push(mk){
   let firstSnap=true;
   col.onSnapshot(snap=>{
    clearTimeout(t);
-   const remote={};
-   (snap.docs||snap).forEach(doc=>{const v=(doc.data?doc.data():doc)||{};Object.assign(remote,v.days||{})});
+   const remote={},rtxt={};
+   (snap.docs||snap).forEach(doc=>{const v=(doc.data?doc.data():doc)||{};Object.assign(remote,v.days||{});Object.assign(rtxt,v.notes||{})});
    if(firstSnap){
     if(snap.metadata&&snap.metadata.fromCache)return;
     firstSnap=false;
     // primeira vez na nuvem: envia o que já estava marcado neste aparelho
     if(!Object.keys(remote).length&&Object.keys(data).length){
      new Set(Object.keys(data).map(k=>k.slice(0,7))).forEach(push);render();
-    }else{data=remote;saveLocal();render()}
-   }else{data=remote;saveLocal();if(!cur)render()}
+    }else{data=remote;txt=rtxt;saveLocal();render()}
+   }else{data=remote;if(!cur)txt=rtxt;saveLocal();if(!cur)render()}
    $("sync").textContent="Salvo na nuvem";
   },()=>{clearTimeout(t);$("sync").textContent="Salvo neste aparelho"});
  }catch(e){}
