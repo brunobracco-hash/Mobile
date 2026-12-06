@@ -10,3 +10,6 @@ dist/
 !tests/**/*.docx
 sample.pdf
 assets/tessdata/
+agenda-dpe/android/.gradle/
+agenda-dpe/android/build/
+agenda-dpe/android/app/build/

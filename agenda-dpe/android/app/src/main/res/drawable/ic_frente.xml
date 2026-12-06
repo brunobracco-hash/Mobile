@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folha de calendário com argolas e marcações coloridas, na zona segura de 66dp do ícone adaptativo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M34,36h40a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#E8A317" android:pathData="M30,40a4,4 0,0 1,4 -4h40a4,4 0,0 1,4 4v6h-48z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M40,31h4v10h-4z M64,31h4v10h-4z"/>
+    <path android:fillColor="#6B4FBB" android:pathData="M36,52h8v6h-8z"/>
+    <path android:fillColor="#B91C1C" android:pathData="M50,52h8v6h-8z"/>
+    <path android:fillColor="#1F78B4" android:pathData="M64,52h8v6h-8z"/>
+    <path android:fillColor="#15803D" android:pathData="M36,63h8v6h-8z"/>
+    <path android:fillColor="#C9D3D1" android:pathData="M50,63h8v6h-8z M64,63h8v6h-8z"/>
+</vector>

@@ -1,0 +1,68 @@
+name: Agenda DPE (Android)
+
+# Compila o APK do Agenda DPE e o publica na release "agenda-dpe", sempre com o
+# mesmo nome de arquivo, para que o link de download nunca mude:
+# https://github.com/brunobracco-hash/Mobile/releases/download/agenda-dpe/AgendaDPE.apk
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["agenda-dpe/**", ".github/workflows/agenda-dpe-android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # Se houver uma chave própria nos segredos do repositório, as novas versões
+      # instalam por cima das antigas; sem ela, usa a chave de depuração.
+      - name: Preparar a chave de assinatura
+        env:
+          KS_B64: ${{ secrets.AGENDA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/agenda.jks"
+            echo "AGENDA_KEYSTORE_FILE=$RUNNER_TEMP/agenda.jks" >> "$GITHUB_ENV"
+          else
+            echo "Sem chave própria: assinando com a chave de depuração."
+          fi
+
+      - name: Compilar o APK
+        env:
+          AGENDA_KEYSTORE_PASSWORD: ${{ secrets.AGENDA_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle -p agenda-dpe/android assembleRelease --no-daemon
+          cp agenda-dpe/android/app/build/outputs/apk/release/app-release.apk AgendaDPE.apk
+          ls -l AgendaDPE.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgendaDPE-apk
+          path: AgendaDPE.apk
+
+      - name: Publicar na release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Agenda DPE para Android, versão 1.0.${{ github.run_number }} (commit ${GITHUB_SHA::7}). Baixe AgendaDPE.apk no celular e abra o arquivo para instalar."
+          if gh release view agenda-dpe >/dev/null 2>&1; then
+            gh release edit agenda-dpe --notes "$NOTES" --target "$GITHUB_SHA"
+            gh release upload agenda-dpe AgendaDPE.apk --clobber
+          else
+            gh release create agenda-dpe AgendaDPE.apk --title "Agenda DPE (Android)" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi

@@ -55,6 +55,8 @@ h2{font-size:18px;margin:0 0 10px}
 .list .row{align-items:flex-start;cursor:pointer;border-radius:8px;background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .list .d{flex:none;width:76px;font-weight:700;font-variant-numeric:tabular-nums}
 .empty{color:var(--mute);font-size:15px}
+.bk{margin-top:16px}.bk summary{font-weight:700;font-size:18px;cursor:pointer;min-height:32px}
+.bk textarea{width:100%;font:13px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .sheet.on{display:flex}
 .pane{background:var(--paper);width:min(520px,100%);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
@@ -102,6 +104,13 @@ h2{font-size:18px;margin:0 0 10px}
   <section class="card"><h2>Resumo do mês</h2><div id="sum"></div></section>
   <section class="card list"><h2>Dias marcados</h2><div id="list"></div></section>
  </div>
+ <details class="card bk">
+  <summary>Cópia de segurança</summary>
+  <p class="empty">Copie o texto abaixo e guarde (num e-mail ou no WhatsApp, por exemplo). Para recuperar as marcações em outro aparelho ou depois de reinstalar o app, cole o texto aqui e toque em Restaurar.</p>
+  <textarea id="bktxt" rows="4" spellcheck="false" aria-label="Texto da cópia de segurança"></textarea>
+  <div class="acts"><button id="bkcopy">Copiar</button><button class="ok" id="bkrest">Restaurar</button></div>
+  <p class="empty" id="bkmsg" aria-live="polite"></p>
+ </details>
 </main>
 <div class="sheet" id="sheet" aria-hidden="true">
  <div class="pane" role="dialog" aria-modal="true" aria-labelledby="dtitle">
@@ -175,7 +184,18 @@ function setDay(k,arr){
 }
 $("opts").addEventListener("change",()=>{if(!cur)return;setDay(cur,[...$("opts").querySelectorAll("input:checked")].map(x=>+x.value))});
 $("clear").onclick=()=>{if(!cur)return;$("opts").querySelectorAll("input").forEach(x=>x.checked=false);setDay(cur,[])};
-$("done").onclick=close;$("close").onclick=close;
+$("done").onclick=close;
+window.__voltar=()=>{if(cur){close();return true}return false};
+document.querySelector(".bk").addEventListener("toggle",e=>{if(e.target.open){$("bktxt").value=JSON.stringify(data);$("bkmsg").textContent=""}});
+$("bkcopy").onclick=async()=>{const t=$("bktxt");t.value=JSON.stringify(data);t.select();
+ let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){try{ok=document.execCommand("copy")}catch(e2){}}
+ $("bkmsg").textContent=ok?"Copiado.":"Texto selecionado: copie pelo menu do celular."};
+$("bkrest").onclick=()=>{let v;try{v=JSON.parse($("bktxt").value)}catch(e){$("bkmsg").textContent="Texto inválido: cole a cópia inteira.";return}
+ const ok=v&&typeof v=="object"&&!Array.isArray(v)&&Object.entries(v).every(([k,a])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Array.isArray(a)&&a.every(i=>Number.isInteger(i)&&i>=0&&i<OPTS.length));
+ if(!ok){$("bkmsg").textContent="Texto inválido: cole a cópia inteira.";return}
+ const months=new Set([...Object.keys(data),...Object.keys(v)].map(k=>k.slice(0,7)));
+ data=v;saveLocal();render();months.forEach(push);
+ $("bkmsg").textContent=(n=>`Restaurado: ${n} ${n==1?"dia marcado":"dias marcados"}.`)(Object.keys(v).length)};$("close").onclick=close;
 $("sheet").addEventListener("click",e=>{if(e.target.id=="sheet")close()});
 document.addEventListener("keydown",e=>{
  if(e.key=="Escape"&&cur)close();

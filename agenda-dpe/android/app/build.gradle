@@ -1,0 +1,52 @@
+plugins { id "com.android.application" }
+
+// A página do app é a mesma da versão web (agenda-dpe/index.html): é copiada
+// para os assets a cada build, para que as duas nunca divirjam.
+def webDir = layout.buildDirectory.dir("generated/web")
+def copyWeb = tasks.register("copyWeb", Copy) {
+    from(rootProject.file("../index.html"))
+    into(webDir)
+}
+preBuild.dependsOn(copyWeb)
+
+def ksFile = System.getenv("AGENDA_KEYSTORE_FILE")
+
+android {
+    namespace "br.dpe.agenda"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "br.dpe.agenda"
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv("VERSION_CODE") ?: "1") as int)
+        versionName "1.0." + (System.getenv("VERSION_CODE") ?: "1")
+    }
+
+    signingConfigs {
+        if (ksFile) {
+            release {
+                storeFile file(ksFile)
+                storePassword System.getenv("AGENDA_KEYSTORE_PASSWORD")
+                keyAlias "agenda"
+                keyPassword System.getenv("AGENDA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sem chave própria configurada, assina com a chave de depuração:
+            // instala normalmente, mas cada build tem uma chave diferente.
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets { main { assets.srcDirs += webDir } }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
