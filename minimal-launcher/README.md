@@ -15,6 +15,9 @@ só abre se você digitar o nome.
 | Encerrar a pausa antes da hora | Abro o app **Minimal** pela gaveta de apps do launcher normal |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
+| Abrir notificações e ajustes rápidos (Wi-Fi, brilho) | Deslizo o dedo para baixo em qualquer lugar da tela |
+| Ver o clima | Toco na linha "clima" abaixo da data e permito a localização; tocando de novo vejo a previsão por hora e dos próximos dias |
+| Usar o clima de uma cidade fixa | Digito **`clima Curitiba`** (ou outra cidade); **`clima`** sozinho volta para a localização do celular |
 | Bloquear o botão de apps recentes (\|\|\|) | Toco no aviso em branco acima da busca e ligo *Minimal: bloquear apps recentes* na Acessibilidade |
 | Receber só notificações dos favoritos | Toco no aviso em branco e permito o acesso do Minimal às notificações |
 

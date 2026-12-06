@@ -30,6 +30,12 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.Manifest;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -50,6 +56,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -114,6 +121,9 @@ public class MainActivity extends Activity {
 
     private LinearLayout lista;
     private TextView aviso;
+    private TextView clima;
+    private ScrollView rolagem;
+    private GestureDetector gestos;
     private EditText busca;
     private Runnable primeiraAcao;
 
@@ -141,6 +151,7 @@ public class MainActivity extends Activity {
         super.onResume();
         carregarApps();
         desenhar();
+        atualizarClima(false);
         // Na primeira vez, já pede ao Android para virar a tela inicial.
         if (!ehTelaInicialPadrao() && !prefs.getBoolean(KEY_JA_PEDIU_PADRAO, false)) {
             prefs.edit().putBoolean(KEY_JA_PEDIU_PADRAO, true).apply();
@@ -277,7 +288,15 @@ public class MainActivity extends Activity {
         data.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         raiz.addView(data);
 
-        ScrollView rolagem = new ScrollView(this);
+        clima = new TextView(this);
+        clima.setTextColor(CINZA);
+        clima.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        clima.setPadding(0, dp(6), 0, dp(6));
+        clima.setBackgroundResource(fundoClicavel());
+        clima.setOnClickListener(v -> tocarNoClima());
+        raiz.addView(clima);
+
+        rolagem = new ScrollView(this);
         rolagem.setFillViewport(true);
         rolagem.setVerticalScrollBarEnabled(false);
         lista = new LinearLayout(this);
@@ -335,6 +354,40 @@ public class MainActivity extends Activity {
         }
 
         setContentView(raiz);
+
+        // Deslizar o dedo para baixo em qualquer lugar abre o painel de
+        // notificações e ajustes rápidos, como no launcher normal.
+        gestos = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null) return false;
+                float dy = e2.getY() - e1.getY();
+                float dx = Math.abs(e2.getX() - e1.getX());
+                boolean paraBaixo = dy > dp(80) && dy > 2 * dx && vy > dp(300);
+                if (!paraBaixo || rolagem.canScrollVertically(-1)) return false;
+                abrirPainel();
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent evento) {
+        // Só observa: os toques continuam chegando aos itens e à rolagem.
+        if (gestos != null) gestos.onTouchEvent(evento);
+        return super.dispatchTouchEvent(evento);
+    }
+
+    private void abrirPainel() {
+        if (BloqueioRecentes.abrirPainel()) return;
+        // Sem o serviço de acessibilidade: o caminho antigo, que os launchers usam há anos.
+        try {
+            Object barra = getSystemService("statusbar");
+            Class.forName("android.app.StatusBarManager")
+                    .getMethod("expandNotificationsPanel").invoke(barra);
+        } catch (Exception e) {
+            // Sem como abrir daqui; o gesto do topo da tela continua funcionando.
+        }
     }
 
     private void desenhar() {
@@ -571,6 +624,242 @@ public class MainActivity extends Activity {
         prefs.edit().putString(KEY_FAVORITOS, String.join("\n", favs)).apply();
     }
 
+    // ------------------------------------------------------------------ clima
+
+    private static final String KEY_CLIMA_MODO = "clima_modo"; // "local", "cidade" ou ausente
+    private static final String KEY_CLIMA_JSON = "clima_json";
+    private static final String KEY_CLIMA_EM = "clima_em";
+    private static final String KEY_CLIMA_LAT = "clima_lat";
+    private static final String KEY_CLIMA_LON = "clima_lon";
+    private static final String KEY_CLIMA_CIDADE = "clima_cidade";
+    private static final long CLIMA_VALIDADE_MS = 30 * 60_000L;
+    private static final int PEDIDO_LOCALIZACAO = 2;
+
+    private boolean buscandoClima = false;
+
+    private void mostrarClima() {
+        String modo = prefs.getString(KEY_CLIMA_MODO, null);
+        String json = prefs.getString(KEY_CLIMA_JSON, null);
+        if (modo == null) {
+            clima.setText("clima \u00b7 toque para mostrar");
+            return;
+        }
+        if (json == null) {
+            clima.setText(buscandoClima ? "clima \u00b7 carregando\u2026" : "clima \u00b7 toque para tentar de novo");
+            return;
+        }
+        try {
+            String texto = Clima.resumo(json);
+            String cidade = prefs.getString(KEY_CLIMA_CIDADE, "");
+            clima.setText(cidade.isEmpty() ? texto : texto + " \u00b7 " + cidade);
+        } catch (Exception e) {
+            clima.setText("clima \u00b7 toque para tentar de novo");
+        }
+    }
+
+    private void tocarNoClima() {
+        String modo = prefs.getString(KEY_CLIMA_MODO, null);
+        String json = prefs.getString(KEY_CLIMA_JSON, null);
+        if (modo == null) {
+            ativarClimaPorLocalizacao();
+            return;
+        }
+        if (json == null) {
+            atualizarClima(true);
+            return;
+        }
+        String detalhes;
+        try {
+            detalhes = Clima.detalhes(json);
+        } catch (Exception e) {
+            atualizarClima(true);
+            return;
+        }
+        TextView texto = new TextView(this);
+        texto.setText(detalhes);
+        texto.setTypeface(Typeface.MONOSPACE);
+        texto.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        texto.setTextColor(BRANCO);
+        texto.setPadding(dp(24), dp(12), dp(24), dp(12));
+        ScrollView rolar = new ScrollView(this);
+        rolar.addView(texto);
+        String cidade = prefs.getString(KEY_CLIMA_CIDADE, "");
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(cidade.isEmpty() ? "Clima aqui" : "Clima em " + cidade)
+                .setView(rolar)
+                .setPositiveButton("Fechar", null)
+                .setNeutralButton("Atualizar", (d, w) -> atualizarClima(true))
+                .show();
+    }
+
+    private void ativarClimaPorLocalizacao() {
+        prefs.edit().putString(KEY_CLIMA_MODO, "local").remove(KEY_CLIMA_CIDADE)
+                .remove(KEY_CLIMA_JSON).apply();
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION},
+                    PEDIDO_LOCALIZACAO);
+            return;
+        }
+        atualizarClima(true);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
+        super.onRequestPermissionsResult(pedido, permissoes, resultados);
+        if (pedido != PEDIDO_LOCALIZACAO) return;
+        boolean ok = resultados.length > 0 && resultados[0] == PackageManager.PERMISSION_GRANTED;
+        if (ok) {
+            atualizarClima(true);
+        } else {
+            prefs.edit().remove(KEY_CLIMA_MODO).apply();
+            mostrarClima();
+            Toast.makeText(this, "Sem a localização, digite \u201cclima\u201d e o nome da sua "
+                    + "cidade (ex.: clima Curitiba).", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void usarCidade(String nome) {
+        buscandoClima = true;
+        clima.setText("clima \u00b7 procurando " + nome + "\u2026");
+        fundo.execute(() -> {
+            Clima.Lugar lugar = null;
+            try {
+                lugar = Clima.procurarCidade(nome);
+            } catch (Exception e) {
+                // tratado abaixo como "não achou"
+            }
+            Clima.Lugar achado = lugar;
+            principal.post(() -> {
+                buscandoClima = false;
+                if (achado == null) {
+                    Toast.makeText(this, "N\u00e3o achei a cidade \u201c" + nome + "\u201d.",
+                            Toast.LENGTH_LONG).show();
+                    mostrarClima();
+                    return;
+                }
+                prefs.edit().putString(KEY_CLIMA_MODO, "cidade")
+                        .putString(KEY_CLIMA_CIDADE, achado.nome)
+                        .putString(KEY_CLIMA_LAT, String.valueOf(achado.lat))
+                        .putString(KEY_CLIMA_LON, String.valueOf(achado.lon))
+                        .remove(KEY_CLIMA_JSON).apply();
+                atualizarClima(true);
+            });
+        });
+    }
+
+    /** Mostra o que está guardado e, se estiver velho (ou se pedido), busca de novo. */
+    private void atualizarClima(boolean forcar) {
+        mostrarClima();
+        String modo = prefs.getString(KEY_CLIMA_MODO, null);
+        if (modo == null || buscandoClima) return;
+        boolean velho = System.currentTimeMillis() - prefs.getLong(KEY_CLIMA_EM, 0)
+                > CLIMA_VALIDADE_MS;
+        if (!forcar && !velho) return;
+
+        buscandoClima = true;
+        mostrarClima();
+        if ("local".equals(modo)) {
+            obterLocalizacao(local -> {
+                if (local != null) {
+                    prefs.edit().putString(KEY_CLIMA_LAT, String.valueOf(local.getLatitude()))
+                            .putString(KEY_CLIMA_LON, String.valueOf(local.getLongitude()))
+                            .apply();
+                }
+                baixarPrevisao();
+            });
+        } else {
+            baixarPrevisao();
+        }
+    }
+
+    private void baixarPrevisao() {
+        String lat = prefs.getString(KEY_CLIMA_LAT, null);
+        String lon = prefs.getString(KEY_CLIMA_LON, null);
+        if (lat == null || lon == null) {
+            buscandoClima = false;
+            mostrarClima();
+            if ("local".equals(prefs.getString(KEY_CLIMA_MODO, null))) {
+                Toast.makeText(this, "N\u00e3o consegui a localiza\u00e7\u00e3o. Ligue a "
+                        + "localiza\u00e7\u00e3o ou digite \u201cclima\u201d e a sua cidade.",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        fundo.execute(() -> {
+            String json = null;
+            try {
+                json = Clima.previsao(Double.parseDouble(lat), Double.parseDouble(lon));
+            } catch (Exception e) {
+                // Sem internet: fica o que já estava guardado.
+            }
+            String resultado = json;
+            principal.post(() -> {
+                buscandoClima = false;
+                if (resultado != null) {
+                    prefs.edit().putString(KEY_CLIMA_JSON, resultado)
+                            .putLong(KEY_CLIMA_EM, System.currentTimeMillis()).apply();
+                }
+                mostrarClima();
+            });
+        });
+    }
+
+    /** Localização aproximada; null se não houver nenhuma. Responde na thread principal. */
+    private void obterLocalizacao(Consumer<Location> destino) {
+        // Responde uma vez só, mesmo que a localização chegue depois do prazo.
+        java.util.concurrent.atomic.AtomicBoolean respondido =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        Consumer<Location> pronto = l -> {
+            if (respondido.compareAndSet(false, true)) destino.accept(l);
+        };
+        LocationManager lm = getSystemService(LocationManager.class);
+        if (lm == null) {
+            pronto.accept(null);
+            return;
+        }
+        Location melhor = null;
+        try {
+            for (String p : lm.getProviders(true)) {
+                Location l = lm.getLastKnownLocation(p);
+                if (l != null && (melhor == null || l.getTime() > melhor.getTime())) melhor = l;
+            }
+        } catch (SecurityException e) {
+            pronto.accept(null);
+            return;
+        }
+        if (melhor != null && System.currentTimeMillis() - melhor.getTime() < 3 * 3600_000L) {
+            pronto.accept(melhor);
+            return;
+        }
+        Location reserva = melhor;
+        String provedor = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                ? LocationManager.NETWORK_PROVIDER
+                : lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                        ? LocationManager.GPS_PROVIDER : null;
+        if (provedor == null) {
+            pronto.accept(reserva);
+            return;
+        }
+        principal.postDelayed(() -> pronto.accept(reserva), 20_000);
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                lm.getCurrentLocation(provedor, null, getMainExecutor(),
+                        l -> pronto.accept(l != null ? l : reserva));
+            } else {
+                lm.requestSingleUpdate(provedor, new LocationListener() {
+                    @Override public void onLocationChanged(Location l) { pronto.accept(l); }
+                    // Antes do Android 11 estes métodos não têm implementação padrão.
+                    @Override public void onStatusChanged(String p, int s, Bundle b) { }
+                    @Override public void onProviderEnabled(String p) { }
+                    @Override public void onProviderDisabled(String p) { pronto.accept(reserva); }
+                }, Looper.getMainLooper());
+            }
+        } catch (SecurityException | IllegalArgumentException e) {
+            pronto.accept(reserva);
+        }
+    }
+
     // ------------------------------------------------------------------ comandos
 
     private List<Linha> comandos(String consulta) {
@@ -587,6 +876,19 @@ public class MainActivity extends Activity {
             int finalMin = Math.max(1, Math.min(minutos, PAUSA_MAXIMA_MIN));
             linhas.add(new Linha("pausar o Minimal por " + descreverMinutos(finalMin),
                     () -> pausar(finalMin), null));
+        }
+
+        if (consulta.equals("clima")) {
+            linhas.add(new Linha("clima: usar a localização do celular",
+                    () -> { limparBusca(); ativarClimaPorLocalizacao(); }, null));
+        } else if (consulta.startsWith("clima ")) {
+            // O nome da cidade vai como foi digitado, com acentos.
+            String digitado = busca.getText().toString().trim();
+            String cidade = digitado.substring(digitado.indexOf(' ') + 1).trim();
+            if (!cidade.isEmpty()) {
+                linhas.add(new Linha("clima: usar a cidade \u201c" + cidade + "\u201d",
+                        () -> { limparBusca(); usarCidade(cidade); }, null));
+            }
         }
 
         if (consulta.length() >= 3 && "desativar".startsWith(consulta)) {

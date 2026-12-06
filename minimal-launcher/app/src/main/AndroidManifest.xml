@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Clima: baixar a previsão e saber, aproximadamente, onde o celular está. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Abrir o painel de notificações ao deslizar para baixo na tela inicial. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
     <!-- Android 11+: sem isto o launcher não enxerga os apps instalados. -->
     <queries>
         <intent>
