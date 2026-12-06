@@ -15,6 +15,8 @@ só abre se você digitar o nome.
 | Encerrar a pausa antes da hora | Abro o app **Minimal** pela gaveta de apps do launcher normal |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
+| Bloquear o botão de apps recentes (\|\|\|) | Toco no aviso em branco acima da busca e ligo *Minimal: bloquear apps recentes* na Acessibilidade |
+| Receber só notificações dos favoritos | Toco no aviso em branco e permito o acesso do Minimal às notificações |
 
 A busca ignora acentos e maiúsculas ("cal" acha "Calculadora" e "Calendário").
 
@@ -24,6 +26,23 @@ O Minimal continua sendo a tela inicial do Android, mas durante a pausa repassa
 cada toque no botão *início* para o launcher que veio com o celular. Quando o
 prazo acaba, o próximo *início* já cai de novo no Minimal — não é preciso
 lembrar de reativar.
+
+### Bloqueios
+
+- **Apps recentes:** um serviço de acessibilidade vê quando a tela de apps recentes
+  abre e aperta *início* na hora, voltando ao Minimal. Ele não lê o conteúdo de
+  nenhuma tela.
+- **Notificações:** só passam as dos apps fixados na tela inicial; as outras são
+  apagadas assim que chegam (pode ser que pisquem por um instante ou toquem o som
+  antes de sumir). Ligações, alarmes, o app de telefone, o sistema e notificações
+  fixas (música, GPS) sempre passam. As apagadas não voltam.
+
+Os dois bloqueios ficam desligados durante a `pausa` e sempre que o Minimal não for
+a tela inicial.
+
+No Android 13 ou mais novo, um app instalado por APK baixado tem esses dois ajustes
+travados ("configuração restrita"). Para liberar: *Configurações → Apps → Minimal →
+menu ⋮ → Permitir configurações restritas*, e então ligar de novo.
 
 ## Instalar
 

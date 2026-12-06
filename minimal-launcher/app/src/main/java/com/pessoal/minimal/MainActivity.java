@@ -64,9 +64,8 @@ import java.util.regex.Pattern;
  */
 public class MainActivity extends Activity {
 
-    private static final String PREFS = "minimal";
-    private static final String KEY_FAVORITOS = "favoritos";
-    private static final String KEY_PAUSA_ATE = "pausa_ate";
+    private static final String KEY_FAVORITOS = Estado.KEY_FAVORITOS;
+    private static final String KEY_PAUSA_ATE = Estado.KEY_PAUSA_ATE;
     private static final String KEY_JA_PEDIU_PADRAO = "ja_pediu_padrao";
     private static final int PEDIDO_PADRAO = 1;
 
@@ -123,7 +122,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        prefs = Estado.prefs(this);
         montarTela();
         repassarSePausado(getIntent());
     }
@@ -164,17 +163,56 @@ public class MainActivity extends Activity {
 
     /** O Minimal é quem o Android abre ao apertar "início"? */
     private boolean ehTelaInicialPadrao() {
-        if (Build.VERSION.SDK_INT >= 29) {
-            RoleManager rm = getSystemService(RoleManager.class);
-            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                return rm.isRoleHeld(RoleManager.ROLE_HOME);
-            }
+        return Estado.ehTelaInicialPadrao(this);
+    }
+
+    // ------------------------------------------------------------------ proteções
+
+    /**
+     * Abre o ajuste onde se liga um dos serviços. Explica antes o caminho das
+     * "configurações restritas": no Android 13+, apps instalados por APK baixado
+     * têm acessibilidade e acesso a notificações travados até o usuário liberar.
+     */
+    private void explicarELigar(String titulo, String passo, Intent ajuste) {
+        String texto = passo + "\n\n"
+                + "Se a opção aparecer cinza ou disser “configuração restrita”: "
+                + "toque em “Informações do app”, depois no menu ⋮ no canto "
+                + "de cima e em “Permitir configurações restritas”. "
+                + "Então volte e ligue de novo.";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(titulo)
+                .setMessage(texto)
+                .setPositiveButton("Abrir ajuste", (d, w) -> {
+                    if (!abrir(ajuste)) abrir(new Intent(Settings.ACTION_SETTINGS));
+                })
+                .setNeutralButton("Informações do app", (d, w) -> abrir(new Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null))))
+                .show();
+    }
+
+    private void ligarBloqueioDeRecentes() {
+        explicarELigar("Bloquear apps recentes",
+                "Na próxima tela, entre em “Minimal: bloquear apps recentes” "
+                        + "(às vezes dentro de “Apps instalados” ou “Serviços "
+                        + "baixados”) e ligue.",
+                new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    }
+
+    private void ligarFiltroDeNotificacoes() {
+        Intent ajuste;
+        if (Build.VERSION.SDK_INT >= 30) {
+            ajuste = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            new ComponentName(this, FiltroNotificacoes.class).flattenToString());
+        } else {
+            ajuste = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
         }
-        Intent inicio = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        ResolveInfo ri = getPackageManager()
-                .resolveActivity(inicio, PackageManager.MATCH_DEFAULT_ONLY);
-        return ri != null && ri.activityInfo != null
-                && getPackageName().equals(ri.activityInfo.packageName);
+        explicarELigar("Filtrar notificações",
+                "Na próxima tela, permita o acesso do “Minimal” às notificações. "
+                        + "Depois disso só chegam notificações dos apps da tela inicial "
+                        + "(ligações e alarmes sempre chegam).",
+                ajuste);
     }
 
     private void pedirParaSerPadrao() {
@@ -314,7 +352,8 @@ public class MainActivity extends Activity {
             ajuda.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             ajuda.setLineSpacing(dp(4), 1f);
             ajuda.setText("Digite o nome de um app para abri-lo.\n\n"
-                    + "Toque e segure um resultado para fixá-lo aqui.\n\n"
+                    + "Toque e segure um resultado para fixá-lo aqui. "
+                    + "Só os apps fixados aqui podem mandar notificações.\n\n"
                     + "Digite “pausa” para voltar ao launcher normal por 30 min "
                     + "(ou “pausa 10”, “pausa 2h”).");
             lista.addView(ajuda);
@@ -356,6 +395,22 @@ public class MainActivity extends Activity {
                     + "Toque aqui e escolha Minimal.");
             aviso.setTextColor(BRANCO);
             aviso.setOnClickListener(v -> pedirParaSerPadrao());
+            aviso.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (!Estado.bloqueioDeRecentesLigado(this)) {
+            aviso.setText("O botão de apps recentes (|||) ainda funciona. "
+                    + "Toque aqui para bloqueá-lo.");
+            aviso.setTextColor(BRANCO);
+            aviso.setOnClickListener(v -> ligarBloqueioDeRecentes());
+            aviso.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (!Estado.filtroDeNotificacoesLigado(this)) {
+            aviso.setText("Notificações de todos os apps ainda chegam. "
+                    + "Toque aqui para deixar só as dos apps da tela inicial.");
+            aviso.setTextColor(BRANCO);
+            aviso.setOnClickListener(v -> ligarFiltroDeNotificacoes());
             aviso.setVisibility(View.VISIBLE);
             return;
         }

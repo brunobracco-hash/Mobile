@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acessibilidade_descricao">Fecha a tela de apps recentes (o botão de três barras) assim que ela abre, enquanto o Minimal é a tela inicial. Não lê o conteúdo de nenhuma tela. Desligado automaticamente durante a pausa.</string>
+</resources>
