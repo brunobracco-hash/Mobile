@@ -36,9 +36,12 @@ lembrar de reativar.
   abre e aperta *início* na hora, voltando ao Minimal. Ele não lê o conteúdo de
   nenhuma tela.
 - **Notificações:** só passam as dos apps fixados na tela inicial; as outras são
-  apagadas assim que chegam (pode ser que pisquem por um instante ou toquem o som
-  antes de sumir). Ligações, alarmes, o app de telefone, o sistema e notificações
-  fixas (música, GPS) sempre passam. As apagadas não voltam.
+  escondidas assim que chegam (a primeira de cada uma pode piscar por um instante
+  ou tocar o som antes de sumir). Ligações, alarmes, o app de telefone, o sistema e
+  notificações fixas (música, GPS) sempre passam. As escondidas ficam "adiadas"
+  pelo Android, e não apagadas: assim o app não manda a mesma notificação de novo
+  a cada segundo, o que fazia a tela acender e apagar sem parar. Elas só voltam
+  depois de 30 dias ou se o celular reiniciar (e aí são escondidas de novo).
 
 Os dois bloqueios ficam desligados durante a `pausa` e sempre que o Minimal não for
 a tela inicial.

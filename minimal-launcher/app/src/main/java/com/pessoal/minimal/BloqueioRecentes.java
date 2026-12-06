@@ -1,7 +1,9 @@
 package com.pessoal.minimal;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.KeyguardManager;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -50,6 +52,12 @@ public class BloqueioRecentes extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent evento) {
         if (evento.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        // Tela apagada ou bloqueada: não há recentes para fechar, e apertar
+        // "início" nessa hora poderia acender a tela à toa.
+        PowerManager energia = getSystemService(PowerManager.class);
+        if (energia != null && !energia.isInteractive()) return;
+        KeyguardManager bloqueio = getSystemService(KeyguardManager.class);
+        if (bloqueio != null && bloqueio.isKeyguardLocked()) return;
         CharSequence pacote = evento.getPackageName();
         if (pacote == null || pacote.toString().equals(getPackageName())) return;
         if (!ehRecentes(pacote.toString(), evento.getClassName())) return;
