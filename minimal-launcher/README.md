@@ -13,6 +13,8 @@ só abre se você digitar o nome.
 | Tirar ou reordenar um favorito | Toco e seguro o favorito: *Tirar*, *Mover para cima/baixo* |
 | Voltar ao launcher normal por um tempo | Digito **`pausa`** (30 min), **`pausa 10`** (10 min) ou **`pausa 2h`** |
 | Encerrar a pausa antes da hora | Abro o app **Minimal** pela gaveta de apps do launcher normal |
+| Esconder um app por 30 min | Toco e seguro o app e escolho *Esconder por 30 min*: some da tela inicial e da busca, e volta sozinho |
+| Bloquear tudo por um tempo | Digito **`bloquear 20 min`** (ou `bloquear 1h`; padrão 30 min, máximo 12 h): só ligações, telefone e alarmes funcionam até o fim, sem como desfazer antes — nem com `pausa` |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
 | Fechar os apps abertos | Toco em **fechar apps abertos** (acima da busca) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*). Tocar num app ali não o abre: volta ao Minimal |

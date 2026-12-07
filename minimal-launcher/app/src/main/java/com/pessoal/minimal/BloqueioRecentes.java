@@ -27,6 +27,8 @@ public class BloqueioRecentes extends AccessibilityService {
 
     private Set<String> launchers;
     private long launchersLidosEm;
+    private Set<String> permitidos;
+    private long permitidosLidosEm;
 
     @Override
     protected void onServiceConnected() {
@@ -83,6 +85,15 @@ public class BloqueioRecentes extends AccessibilityService {
         CharSequence pacote = evento.getPackageName();
         if (pacote == null) return;
         String p = pacote.toString();
+
+        // Bloqueio total ("bloquear 20 min"): qualquer app fora da lista de
+        // permitidos (telefone, relógio, sistema) volta para o Minimal.
+        if (Estado.bloqueado(this) && !permitidoNoBloqueio(p) && Estado.ativo(this)) {
+            liberadoAte = 0;
+            performGlobalAction(GLOBAL_ACTION_HOME);
+            return;
+        }
+
         boolean recentes = ehRecentes(p, evento.getClassName());
 
         if (liberadoAte > 0) {
@@ -130,6 +141,16 @@ public class BloqueioRecentes extends AccessibilityService {
         // ajustes rápidos: só antes do Android 10 ela tem uma tela de recentes.
         if (pacote.equals("com.android.systemui")) return Build.VERSION.SDK_INT < 29;
         return launchers().contains(pacote);
+    }
+
+    private boolean permitidoNoBloqueio(String pacote) {
+        if (Estado.sempreLiberadoNoBloqueio(pacote)) return true;
+        long agora = SystemClock.elapsedRealtime();
+        if (permitidos == null || agora - permitidosLidosEm > VALIDADE_CACHE_MS) {
+            permitidos = Estado.permitidosNoBloqueio(this);
+            permitidosLidosEm = agora;
+        }
+        return permitidos.contains(pacote);
     }
 
     private Set<String> launchers() {

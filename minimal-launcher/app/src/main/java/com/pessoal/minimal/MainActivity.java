@@ -80,8 +80,15 @@ public class MainActivity extends Activity {
     private static final int PAUSA_MAXIMA_MIN = 24 * 60;
     private static final int MAX_RESULTADOS = 8;
 
-    private static final Pattern COMANDO_PAUSA =
-            Pattern.compile("^paus(?:a|ar)?(?:\\s+(\\d{1,4})\\s*(m|min|h)?)?$");
+    // "pausa 10", "pausa 2h", "bloquear 20 minutos"... (já sem acentos e em minúsculas)
+    private static final String TEMPO =
+            "(?:\\s+(\\d{1,4})\\s*(m|mins?|minutos?|h|hrs?|horas?)?)?$";
+    private static final Pattern COMANDO_PAUSA = Pattern.compile("^paus(?:a|ar)?" + TEMPO);
+    private static final Pattern COMANDO_BLOQUEIO = Pattern.compile("^bloque(?:ar|io)?" + TEMPO);
+    private static final int BLOQUEIO_PADRAO_MIN = 30;
+    private static final int BLOQUEIO_MAXIMO_MIN = 12 * 60;
+    private static final int ESCONDER_MIN = 30;
+    private static final String KEY_OCULTOS = "ocultos"; // "componente|fim", um por linha
 
     private static final int BRANCO = Color.WHITE;
     private static final int CINZA = 0xFF8A8A8A;
@@ -406,6 +413,7 @@ public class MainActivity extends Activity {
         lista.removeAllViews();
         primeiraAcao = null;
         atualizarAviso();
+        agendarProximaMudanca();
 
         String consulta = normalizar(busca.getText().toString().trim());
         List<Linha> linhas = consulta.isEmpty() ? favoritos() : resultados(consulta);
@@ -420,7 +428,9 @@ public class MainActivity extends Activity {
                     + "Toque e segure um resultado para fixá-lo aqui. "
                     + "Só os apps fixados aqui podem mandar notificações.\n\n"
                     + "Digite “pausa” para voltar ao launcher normal por 30 min "
-                    + "(ou “pausa 10”, “pausa 2h”).");
+                    + "(ou “pausa 10”, “pausa 2h”).\n\n"
+                    + "Digite “bloquear 20 min” para bloquear todos os apps, menos "
+                    + "liga\u00e7\u00f5es e telefone.");
             lista.addView(ajuda);
             return;
         }
@@ -460,6 +470,13 @@ public class MainActivity extends Activity {
                     + "Toque aqui e escolha Minimal.");
             aviso.setTextColor(BRANCO);
             aviso.setOnClickListener(v -> pedirParaSerPadrao());
+            aviso.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (Estado.bloqueado(this)) {
+            aviso.setText("Bloqueado at\u00e9 " + hora(Estado.bloqueioAte(this))
+                    + ". S\u00f3 liga\u00e7\u00f5es e o telefone funcionam.");
+            aviso.setTextColor(BRANCO);
             aviso.setVisibility(View.VISIBLE);
             return;
         }
@@ -527,11 +544,35 @@ public class MainActivity extends Activity {
 
     private List<Linha> favoritos() {
         List<Linha> linhas = new ArrayList<>();
+        if (Estado.bloqueado(this)) {
+            // Durante o bloqueio a tela inicial mostra só o telefone.
+            for (App app : appsDoTelefone()) linhas.add(linhaDeApp(app));
+            return linhas;
+        }
+        Map<String, Long> ocultos = lerOcultos();
         for (String chave : lerFavoritos()) {
             App app = apps.get(chave);
-            if (app != null) linhas.add(linhaDeApp(app));
+            if (app != null && !ocultos.containsKey(chave)) linhas.add(linhaDeApp(app));
         }
         return linhas;
+    }
+
+    private List<App> appsDoTelefone() {
+        String discador = Estado.discador(this);
+        List<App> lista = new ArrayList<>();
+        for (App app : apps.values()) {
+            if (app.componente.getPackageName().equals(discador)) lista.add(app);
+        }
+        Collections.sort(lista, (a, b) -> a.nomeBusca.compareTo(b.nomeBusca));
+        return lista;
+    }
+
+    /** O app pode ser aberto agora (não está escondido nem fora do bloqueio)? */
+    private boolean disponivel(App app) {
+        if (Estado.bloqueado(this)) {
+            return app.componente.getPackageName().equals(Estado.discador(this));
+        }
+        return !lerOcultos().containsKey(app.componente.flattenToString());
     }
 
     private List<Linha> resultados(String consulta) {
@@ -540,6 +581,7 @@ public class MainActivity extends Activity {
         List<App> achados = new ArrayList<>();
         Map<App, Integer> nota = new HashMap<>();
         for (App app : apps.values()) {
+            if (!disponivel(app)) continue;
             int n = pontuar(app.nomeBusca, consulta);
             if (n >= 0) {
                 achados.add(app);
@@ -569,6 +611,13 @@ public class MainActivity extends Activity {
     }
 
     private void abrirApp(App app) {
+        if (!disponivel(app)) {
+            Toast.makeText(this, Estado.bloqueado(this)
+                    ? "Bloqueado agora: s\u00f3 liga\u00e7\u00f5es e o telefone."
+                    : "App escondido por enquanto.", Toast.LENGTH_SHORT).show();
+            desenhar();
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setComponent(app.componente)
@@ -612,6 +661,8 @@ public class MainActivity extends Activity {
                 acoes.add(() -> { Collections.swap(favs, pos, pos + 1); salvarFavoritos(favs); });
             }
         }
+        opcoes.add("Esconder por " + ESCONDER_MIN + " min");
+        acoes.add(() -> esconder(chave, app.nome));
         opcoes.add("Informações do app");
         acoes.add(() -> abrir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.fromParts("package", app.componente.getPackageName(), null))));
@@ -1110,20 +1161,113 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ esconder e bloquear
+
+    /** Apps escondidos que ainda não voltaram: componente -> fim (ms). */
+    private Map<String, Long> lerOcultos() {
+        Map<String, Long> ocultos = new HashMap<>();
+        long agora = System.currentTimeMillis();
+        for (String linha : prefs.getString(KEY_OCULTOS, "").split("\n")) {
+            int barra = linha.lastIndexOf('|');
+            if (barra <= 0) continue;
+            try {
+                long fim = Long.parseLong(linha.substring(barra + 1));
+                if (fim > agora) ocultos.put(linha.substring(0, barra), fim);
+            } catch (NumberFormatException e) {
+                // linha estragada: ignora
+            }
+        }
+        return ocultos;
+    }
+
+    private void salvarOcultos(Map<String, Long> ocultos) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Long> e : ocultos.entrySet()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(e.getKey()).append('|').append(e.getValue());
+        }
+        prefs.edit().putString(KEY_OCULTOS, sb.toString()).apply();
+    }
+
+    private void esconder(String chave, String nome) {
+        Map<String, Long> ocultos = lerOcultos();
+        long fim = System.currentTimeMillis() + ESCONDER_MIN * 60_000L;
+        ocultos.put(chave, fim);
+        salvarOcultos(ocultos);
+        Toast.makeText(this, nome + " escondido at\u00e9 " + hora(fim) + ".",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private static String hora(long ms) {
+        return DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(ms));
+    }
+
+    private void confirmarBloqueio(int minutos) {
+        limparBusca();
+        long fim = Math.max(Estado.bloqueioAte(this),
+                System.currentTimeMillis() + minutos * 60_000L);
+        String texto = "At\u00e9 " + hora(fim) + " s\u00f3 funcionam liga\u00e7\u00f5es e o app "
+                + "de telefone. As notifica\u00e7\u00f5es (menos liga\u00e7\u00f5es e alarmes) "
+                + "esperam o fim do bloqueio.\n\nN\u00e3o d\u00e1 para desfazer antes da hora, "
+                + "nem com \u201cpausa\u201d.";
+        if (!Estado.bloqueioDeRecentesLigado(this)) {
+            texto += "\n\nAten\u00e7\u00e3o: o bloqueio de apps recentes est\u00e1 desligado, "
+                    + "ent\u00e3o os apps j\u00e1 abertos continuam acess\u00edveis.";
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Bloquear todos os apps por " + descreverMinutos(minutos) + "?")
+                .setMessage(texto)
+                .setPositiveButton("Bloquear", (d, w) -> {
+                    prefs.edit().putLong(Estado.KEY_BLOQUEIO_ATE, fim)
+                            .remove(KEY_PAUSA_ATE).apply();
+                    desenhar();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private static int minutosDe(Matcher m, int padrao, int maximo) {
+        int minutos = padrao;
+        if (m.matches() && m.group(1) != null) {
+            minutos = Integer.parseInt(m.group(1));
+            if (m.group(2) != null && m.group(2).startsWith("h")) minutos *= 60;
+        }
+        return Math.max(1, Math.min(minutos, maximo));
+    }
+
+    private final Runnable redesenhar = this::desenhar;
+
+    /** Redesenha a tela quando o bloqueio acabar ou um app escondido voltar. */
+    private void agendarProximaMudanca() {
+        principal.removeCallbacks(redesenhar);
+        long agora = System.currentTimeMillis();
+        long proxima = Long.MAX_VALUE;
+        long bloqueio = Estado.bloqueioAte(this);
+        if (bloqueio > agora) proxima = bloqueio;
+        for (long fim : lerOcultos().values()) proxima = Math.min(proxima, fim);
+        if (proxima != Long.MAX_VALUE) principal.postDelayed(redesenhar, proxima - agora + 500);
+    }
+
     // ------------------------------------------------------------------ comandos
 
     private List<Linha> comandos(String consulta) {
         List<Linha> linhas = new ArrayList<>();
 
+        boolean bloqueado = Estado.bloqueado(this);
+
+        Matcher b = COMANDO_BLOQUEIO.matcher(consulta);
+        boolean digitandoBloqueio = consulta.length() >= 3 && "bloquear".startsWith(consulta);
+        if (b.matches() || digitandoBloqueio) {
+            int min = minutosDe(b, BLOQUEIO_PADRAO_MIN, BLOQUEIO_MAXIMO_MIN);
+            linhas.add(new Linha("bloquear todos os apps por " + descreverMinutos(min),
+                    () -> confirmarBloqueio(min), null));
+        }
+
+        // Durante o bloqueio não há saída: nem pausa, nem trocar de launcher.
         Matcher m = COMANDO_PAUSA.matcher(consulta);
         boolean digitandoPausa = consulta.length() >= 3 && "pausa".startsWith(consulta);
-        if (m.matches() || digitandoPausa) {
-            int minutos = PAUSA_PADRAO_MIN;
-            if (m.matches() && m.group(1) != null) {
-                minutos = Integer.parseInt(m.group(1));
-                if ("h".equals(m.group(2))) minutos *= 60;
-            }
-            int finalMin = Math.max(1, Math.min(minutos, PAUSA_MAXIMA_MIN));
+        if (!bloqueado && (m.matches() || digitandoPausa)) {
+            int finalMin = minutosDe(m, PAUSA_PADRAO_MIN, PAUSA_MAXIMA_MIN);
             linhas.add(new Linha("pausar o Minimal por " + descreverMinutos(finalMin),
                     () -> pausar(finalMin), null));
         }
@@ -1146,7 +1290,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        if (consulta.length() >= 3 && "desativar".startsWith(consulta)) {
+        if (!bloqueado && consulta.length() >= 3 && "desativar".startsWith(consulta)) {
             linhas.add(new Linha("desativar: escolher outro launcher",
                     this::abrirAjusteDeLauncher, null));
         }
@@ -1179,6 +1323,7 @@ public class MainActivity extends Activity {
     }
 
     private void pausar(int minutos) {
+        if (Estado.bloqueado(this)) return;
         ComponentName outro = outroLauncher();
         if (outro == null) {
             Toast.makeText(this, "Nenhum outro launcher encontrado.", Toast.LENGTH_LONG).show();

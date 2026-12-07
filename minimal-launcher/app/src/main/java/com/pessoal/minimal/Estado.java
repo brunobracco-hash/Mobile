@@ -8,10 +8,15 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.provider.AlarmClock;
 import android.provider.Settings;
+import android.telecom.TelecomManager;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -24,6 +29,7 @@ final class Estado {
     static final String PREFS = "minimal";
     static final String KEY_FAVORITOS = "favoritos";
     static final String KEY_PAUSA_ATE = "pausa_ate";
+    static final String KEY_BLOQUEIO_ATE = "bloqueio_ate";
 
     private Estado() { }
 
@@ -34,6 +40,60 @@ final class Estado {
     /** Está numa pausa ainda em vigor (o celular voltou ao launcher normal)? */
     static boolean pausado(Context c) {
         return prefs(c).getLong(KEY_PAUSA_ATE, 0) > System.currentTimeMillis();
+    }
+
+    /** Fim do bloqueio total ("bloquear 20 min"), ou 0. */
+    static long bloqueioAte(Context c) {
+        return prefs(c).getLong(KEY_BLOQUEIO_ATE, 0);
+    }
+
+    /** Está num bloqueio ainda em vigor: só ligações e o telefone funcionam. */
+    static boolean bloqueado(Context c) {
+        return bloqueioAte(c) > System.currentTimeMillis();
+    }
+
+    /** O app de telefone padrão (discador), ou null. */
+    static String discador(Context c) {
+        TelecomManager tm = c.getSystemService(TelecomManager.class);
+        return tm == null ? null : tm.getDefaultDialerPackage();
+    }
+
+    /**
+     * Pacotes que continuam funcionando durante o bloqueio: o Minimal, o
+     * sistema, o telefone, o relógio (para o alarme tocar), o teclado (para
+     * digitar no Minimal) e o launcher original (dono da tela de recentes).
+     */
+    static Set<String> permitidosNoBloqueio(Context c) {
+        Set<String> pacotes = new HashSet<>();
+        pacotes.add(c.getPackageName());
+        pacotes.add("android");
+        pacotes.add("com.android.systemui");
+        String d = discador(c);
+        if (d != null) pacotes.add(d);
+        PackageManager pm = c.getPackageManager();
+        for (String acao : new String[]{AlarmClock.ACTION_SHOW_ALARMS, AlarmClock.ACTION_SET_ALARM}) {
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(acao), 0)) {
+                if (ri.activityInfo != null) pacotes.add(ri.activityInfo.packageName);
+            }
+        }
+        InputMethodManager imm = c.getSystemService(InputMethodManager.class);
+        if (imm != null) {
+            for (InputMethodInfo info : imm.getEnabledInputMethodList()) {
+                pacotes.add(info.getPackageName());
+            }
+        }
+        pacotes.addAll(outrosLaunchers(c));
+        return pacotes;
+    }
+
+    /**
+     * Telas de ligação, emergência e permissões, que mudam de nome conforme a
+     * marca do celular: reconhecidas pelo nome do pacote.
+     */
+    static boolean sempreLiberadoNoBloqueio(String pacote) {
+        String p = pacote.toLowerCase(Locale.ROOT);
+        return p.contains("incallui") || p.contains("telecom") || p.contains("emergency")
+                || p.contains("permissioncontroller") || p.contains("packageinstaller");
     }
 
     /** Pacotes dos apps fixados na tela inicial. */

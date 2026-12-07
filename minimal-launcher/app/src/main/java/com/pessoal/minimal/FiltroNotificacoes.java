@@ -3,7 +3,6 @@ package com.pessoal.minimal;
 import android.app.Notification;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
-import android.telecom.TelecomManager;
 
 import java.util.Set;
 
@@ -44,9 +43,10 @@ public class FiltroNotificacoes extends NotificationListenerService {
     }
 
     private void filtrar(StatusBarNotification sbn) {
-        if (permitida(sbn)) return;
+        long adiar = tempoParaEsconder(sbn);
+        if (adiar <= 0) return;
         try {
-            snoozeNotification(sbn.getKey(), ADIAR_MS);
+            snoozeNotification(sbn.getKey(), adiar);
         } catch (RuntimeException e) {
             // Se o celular não aceitar adiar, apaga como antes.
             try {
@@ -57,9 +57,19 @@ public class FiltroNotificacoes extends NotificationListenerService {
         }
     }
 
-    private boolean permitida(StatusBarNotification sbn) {
-        if (!Estado.ativo(this)) return true;
+    /** Por quanto tempo esconder a notificação; 0 = deixa passar. */
+    private long tempoParaEsconder(StatusBarNotification sbn) {
+        if (!Estado.ativo(this) || sempreLiberada(sbn)) return 0;
+        if (Estado.bloqueado(this)) {
+            // Durante o bloqueio até as dos favoritos esperam; voltam quando ele acaba.
+            return Math.max(60_000, Estado.bloqueioAte(this) - System.currentTimeMillis());
+        }
+        Set<String> favoritos = Estado.pacotesFavoritos(this);
+        return favoritos.contains(sbn.getPackageName()) ? 0 : ADIAR_MS;
+    }
 
+    /** Ligações, alarmes, telefone, sistema e notificações fixas: sempre passam. */
+    private boolean sempreLiberada(StatusBarNotification sbn) {
         String pacote = sbn.getPackageName();
         if (pacote.equals(getPackageName())
                 || pacote.equals("android")
@@ -73,11 +83,6 @@ public class FiltroNotificacoes extends NotificationListenerService {
                 || Notification.CATEGORY_ALARM.equals(n.category))) {
             return true;
         }
-
-        TelecomManager tm = getSystemService(TelecomManager.class);
-        if (tm != null && pacote.equals(tm.getDefaultDialerPackage())) return true;
-
-        Set<String> favoritos = Estado.pacotesFavoritos(this);
-        return favoritos.contains(pacote);
+        return pacote.equals(Estado.discador(this));
     }
 }
