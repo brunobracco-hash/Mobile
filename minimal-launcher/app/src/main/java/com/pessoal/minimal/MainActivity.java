@@ -648,7 +648,7 @@ public class MainActivity extends Activity {
         limparBusca();
         if (BloqueioRecentes.abrirRecentesParaFechar()) {
             Toast.makeText(this, "Deslize os apps para fechar, ou toque em \u201cFechar "
-                    + "todos\u201d. Ao sair daqui, o bloqueio volta.", Toast.LENGTH_LONG).show();
+                    + "todos\u201d. Daqui n\u00e3o d\u00e1 para abrir apps.", Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(this, "O bloqueio de recentes est\u00e1 desligado: toque no "
                     + "bot\u00e3o ||| para ver e fechar os apps abertos.",

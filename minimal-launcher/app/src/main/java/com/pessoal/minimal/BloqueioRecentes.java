@@ -48,8 +48,9 @@ public class BloqueioRecentes extends AccessibilityService {
     private static final long LIBERACAO_MAXIMA_MS = 2 * 60_000;
 
     /**
-     * Abre a tela de apps recentes sem bloqueá-la, para fechar apps (no Samsung,
-     * botão "Fechar todos"). O bloqueio volta assim que se sai dela.
+     * Abre a tela de apps recentes sem bloqueá-la, só para fechar apps (no Samsung,
+     * botão "Fechar todos"). Tocar num app ali não o abre: volta ao Minimal.
+     * O bloqueio volta assim que se sai dela.
      * @return false se o serviço não estiver ligado.
      */
     static boolean abrirRecentesParaFechar() {
@@ -86,11 +87,24 @@ public class BloqueioRecentes extends AccessibilityService {
 
         if (liberadoAte > 0) {
             boolean dentroDoPrazo = SystemClock.elapsedRealtime() < liberadoAte;
-            // Sair dos recentes (para o Minimal ou para um app) encerra a liberação;
-            // a interface do sistema e o próprio launcher não contam como saída.
-            boolean saiu = !recentes && !p.equals("com.android.systemui")
+            boolean minimal = p.equals(getPackageName());
+            // A interface do sistema e o próprio launcher (a tela de recentes) não
+            // contam como saída.
+            boolean outroApp = !minimal && !recentes && !p.equals("com.android.systemui")
                     && !launchers().contains(p);
-            if (dentroDoPrazo && !saiu) return;
+            if (outroApp) {
+                // Recentes liberados servem só para fechar apps: abrir um app a
+                // partir deles viraria um atalho, então ele volta para o Minimal.
+                liberadoAte = 0;
+                if (dentroDoPrazo && Estado.ativo(this)) performGlobalAction(GLOBAL_ACTION_HOME);
+                return;
+            }
+            if (minimal) {
+                // Voltou para a tela inicial (por exemplo, depois de "Fechar todos").
+                liberadoAte = 0;
+                return;
+            }
+            if (dentroDoPrazo) return;
             liberadoAte = 0;
         }
 
