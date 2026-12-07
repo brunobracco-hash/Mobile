@@ -690,21 +690,239 @@ public class MainActivity extends Activity {
     }
 
     private void tocarNoClima() {
+        abrirPainelDoClima();
+    }
+
+    // Outras cidades, além da localização: "nome|latitude|longitude", uma por linha.
+    private static final String KEY_CLIMA_CIDADES = "clima_cidades";
+    private static final String CIDADES_PADRAO =
+            "Campinas|-22.9056|-47.0608\n"
+            + "S\u00e3o Paulo|-23.5505|-46.6333\n"
+            + "S\u00e3o Jo\u00e3o da Boa Vista|-21.9692|-46.7983";
+
+    private List<Clima.Lugar> cidadesSalvas() {
+        List<Clima.Lugar> cidades = new ArrayList<>();
+        for (String linha : prefs.getString(KEY_CLIMA_CIDADES, CIDADES_PADRAO).split("\n")) {
+            String[] partes = linha.split("\\|");
+            if (partes.length != 3) continue;
+            try {
+                cidades.add(new Clima.Lugar(Double.parseDouble(partes[1]),
+                        Double.parseDouble(partes[2]), partes[0]));
+            } catch (NumberFormatException e) {
+                // linha estragada: ignora
+            }
+        }
+        return cidades;
+    }
+
+    private void salvarCidades(List<Clima.Lugar> cidades) {
+        StringBuilder sb = new StringBuilder();
+        for (Clima.Lugar c : cidades) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(c.nome.replace("|", " ")).append('|').append(c.lat).append('|').append(c.lon);
+        }
+        prefs.edit().putString(KEY_CLIMA_CIDADES, sb.toString()).apply();
+    }
+
+    private static String chaveJson(Clima.Lugar c) { return "clima_json:" + c.nome; }
+    private static String chaveEm(Clima.Lugar c) { return "clima_em:" + c.nome; }
+
+    private AlertDialog painelClima;
+
+    /** Lista com o clima daqui e das cidades salvas; tocar abre os detalhes. */
+    private void abrirPainelDoClima() {
+        if (painelClima != null && painelClima.isShowing()) painelClima.dismiss();
+
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        caixa.setPadding(dp(24), dp(8), dp(24), dp(8));
+
+        // A localização do celular (ou a cidade escolhida com "clima <cidade>").
         String modo = prefs.getString(KEY_CLIMA_MODO, null);
-        String json = prefs.getString(KEY_CLIMA_JSON, null);
         if (modo == null) {
-            ativarClimaPorLocalizacao();
-            return;
+            TextView ativar = linhaDoPainel("usar a localiza\u00e7\u00e3o do celular", null);
+            ativar.setOnClickListener(v -> {
+                painelClima.dismiss();
+                ativarClimaPorLocalizacao();
+            });
+            caixa.addView(ativar);
+        } else {
+            String cidade = prefs.getString(KEY_CLIMA_CIDADE, "");
+            String titulo = cidade.isEmpty() ? "Aqui" : cidade;
+            String json = prefs.getString(KEY_CLIMA_JSON, null);
+            TextView aqui = linhaDoPainel(titulo, json);
+            aqui.setOnClickListener(v -> {
+                String atual = prefs.getString(KEY_CLIMA_JSON, null);
+                if (atual == null) atualizarClima(true);
+                else mostrarDetalhes(titulo, atual, () -> atualizarClima(true));
+            });
+            caixa.addView(aqui);
         }
+
+        List<Clima.Lugar> cidades = cidadesSalvas();
+        for (Clima.Lugar c : cidades) {
+            TextView linha = linhaDoPainel(c.nome, prefs.getString(chaveJson(c), null));
+            linha.setOnClickListener(v -> {
+                String json = prefs.getString(chaveJson(c), null);
+                if (json != null) mostrarDetalhes(c.nome, json, null);
+            });
+            linha.setOnLongClickListener(v -> {
+                perguntarSeRemove(c);
+                return true;
+            });
+            caixa.addView(linha);
+            atualizarCidade(c, linha);
+        }
+
+        TextView adicionar = linhaDoPainel("+ adicionar cidade", null);
+        adicionar.setOnClickListener(v -> pedirNovaCidade());
+        caixa.addView(adicionar);
+
+        TextView dica = new TextView(this);
+        dica.setText("Toque numa cidade para ver a previs\u00e3o. "
+                + "Toque e segure para tir\u00e1-la da lista.");
+        dica.setTextColor(CINZA);
+        dica.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        dica.setPadding(0, dp(12), 0, 0);
+        caixa.addView(dica);
+
+        ScrollView rolar = new ScrollView(this);
+        rolar.addView(caixa);
+        painelClima = new AlertDialog.Builder(this,
+                android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Clima")
+                .setView(rolar)
+                .setPositiveButton("Fechar", null)
+                .show();
+    }
+
+    /** "Campinas · 26° nublado" (ou só o texto, para os itens que não são cidades). */
+    private TextView linhaDoPainel(String nome, String json) {
+        TextView t = new TextView(this);
+        t.setTextColor(BRANCO);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        t.setPadding(0, dp(12), 0, dp(12));
+        t.setBackgroundResource(fundoClicavel());
+        t.setTag(nome);
+        preencherLinha(t, json);
+        return t;
+    }
+
+    private void preencherLinha(TextView t, String json) {
+        String nome = (String) t.getTag();
         if (json == null) {
-            atualizarClima(true);
+            boolean ehCidade = !nome.startsWith("+") && !nome.startsWith("usar ");
+            t.setText(ehCidade ? nome + " \u00b7 carregando\u2026" : nome);
             return;
         }
+        try {
+            t.setText(nome + " \u00b7 " + Clima.resumo(json));
+        } catch (Exception e) {
+            t.setText(nome);
+        }
+    }
+
+    /** Busca a previsão da cidade se a guardada estiver velha, e atualiza a linha. */
+    private void atualizarCidade(Clima.Lugar c, TextView linha) {
+        long em = prefs.getLong(chaveEm(c), 0);
+        boolean temDados = prefs.getString(chaveJson(c), null) != null;
+        if (temDados && System.currentTimeMillis() - em < CLIMA_VALIDADE_MS) return;
+        fundo.execute(() -> {
+            String json = null;
+            try {
+                json = Clima.previsao(c.lat, c.lon);
+            } catch (Exception e) {
+                // sem internet: fica o que já estava guardado
+            }
+            String resultado = json;
+            principal.post(() -> {
+                if (resultado != null) {
+                    prefs.edit().putString(chaveJson(c), resultado)
+                            .putLong(chaveEm(c), System.currentTimeMillis()).apply();
+                    preencherLinha(linha, resultado);
+                } else if (!temDados) {
+                    linha.setText(c.nome + " \u00b7 sem conex\u00e3o");
+                }
+            });
+        });
+    }
+
+    private void pedirNovaCidade() {
+        EditText campo = new EditText(this);
+        campo.setHint("nome da cidade");
+        campo.setSingleLine(true);
+        campo.setTextColor(BRANCO);
+        campo.setHintTextColor(0xFF777777);
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        LinearLayout margem = new LinearLayout(this);
+        margem.setPadding(dp(24), dp(8), dp(24), 0);
+        margem.addView(campo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Adicionar cidade")
+                .setView(margem)
+                .setPositiveButton("Adicionar", (d, w) -> {
+                    String nome = campo.getText().toString().trim();
+                    if (!nome.isEmpty()) adicionarCidade(nome);
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+        campo.requestFocus();
+    }
+
+    private void adicionarCidade(String nome) {
+        Toast.makeText(this, "Procurando " + nome + "\u2026", Toast.LENGTH_SHORT).show();
+        fundo.execute(() -> {
+            Clima.Lugar lugar = null;
+            try {
+                lugar = Clima.procurarCidade(nome);
+            } catch (Exception e) {
+                // tratado abaixo
+            }
+            Clima.Lugar achado = lugar;
+            principal.post(() -> {
+                if (achado == null) {
+                    Toast.makeText(this, "N\u00e3o achei a cidade \u201c" + nome
+                            + "\u201d (ou estou sem internet).", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                List<Clima.Lugar> cidades = cidadesSalvas();
+                for (Clima.Lugar c : cidades) {
+                    if (c.nome.equalsIgnoreCase(achado.nome)) {
+                        Toast.makeText(this, achado.nome + " j\u00e1 est\u00e1 na lista.",
+                                Toast.LENGTH_SHORT).show();
+                        abrirPainelDoClima();
+                        return;
+                    }
+                }
+                cidades.add(achado);
+                salvarCidades(cidades);
+                abrirPainelDoClima();
+            });
+        });
+    }
+
+    private void perguntarSeRemove(Clima.Lugar cidade) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Tirar " + cidade.nome + " da lista?")
+                .setPositiveButton("Tirar", (d, w) -> {
+                    List<Clima.Lugar> cidades = cidadesSalvas();
+                    cidades.removeIf(c -> c.nome.equals(cidade.nome));
+                    salvarCidades(cidades);
+                    prefs.edit().remove(chaveJson(cidade)).remove(chaveEm(cidade)).apply();
+                    abrirPainelDoClima();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** A previsão completa de um lugar; "atualizar" só aparece para a localização. */
+    private void mostrarDetalhes(String titulo, String json, Runnable atualizar) {
         String detalhes;
         try {
             detalhes = Clima.detalhes(json);
         } catch (Exception e) {
-            atualizarClima(true);
+            Toast.makeText(this, "Previs\u00e3o indispon\u00edvel agora.", Toast.LENGTH_SHORT).show();
             return;
         }
         TextView texto = new TextView(this);
@@ -715,13 +933,13 @@ public class MainActivity extends Activity {
         texto.setPadding(dp(24), dp(12), dp(24), dp(12));
         ScrollView rolar = new ScrollView(this);
         rolar.addView(texto);
-        String cidade = prefs.getString(KEY_CLIMA_CIDADE, "");
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(cidade.isEmpty() ? "Clima aqui" : "Clima em " + cidade)
+        AlertDialog.Builder b = new AlertDialog.Builder(this,
+                android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(titulo.equals("Aqui") ? "Clima aqui" : "Clima em " + titulo)
                 .setView(rolar)
-                .setPositiveButton("Fechar", null)
-                .setNeutralButton("Atualizar", (d, w) -> atualizarClima(true))
-                .show();
+                .setPositiveButton("Fechar", null);
+        if (atualizar != null) b.setNeutralButton("Atualizar", (d, w) -> atualizar.run());
+        b.show();
     }
 
     private void ativarClimaPorLocalizacao() {

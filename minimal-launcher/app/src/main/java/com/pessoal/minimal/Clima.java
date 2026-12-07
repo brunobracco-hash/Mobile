@@ -54,12 +54,19 @@ final class Clima {
 
     /** Procura uma cidade pelo nome; null se não achar. */
     static Lugar procurarCidade(String nome) throws IOException, JSONException {
-        String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name="
+        String url = "https://geocoding-api.open-meteo.com/v1/search?count=10&language=pt&name="
                 + URLEncoder.encode(nome, "UTF-8");
         JSONObject j = new JSONObject(baixar(url));
         JSONArray r = j.optJSONArray("results");
         if (r == null || r.length() == 0) return null;
+        // Nomes repetidos pelo mundo (há "Campinas" fora do Brasil): prefere o Brasil.
         JSONObject c = r.getJSONObject(0);
+        for (int i = 0; i < r.length(); i++) {
+            if ("BR".equals(r.getJSONObject(i).optString("country_code"))) {
+                c = r.getJSONObject(i);
+                break;
+            }
+        }
         return new Lugar(c.getDouble("latitude"), c.getDouble("longitude"), c.getString("name"));
     }
 

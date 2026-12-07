@@ -18,6 +18,7 @@ só abre se você digitar o nome.
 | Fechar os apps abertos | Toco em **fechar apps abertos** (acima da busca) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*). Tocar num app ali não o abre: volta ao Minimal |
 | Abrir notificações e ajustes rápidos (Wi-Fi, brilho) | Deslizo o dedo para baixo em qualquer lugar da tela |
 | Ver o clima | Toco na linha "clima" abaixo da data e permito a localização; tocando de novo vejo a previsão por hora e dos próximos dias |
+| Ver o clima de outras cidades | Na janela do clima aparecem Campinas, São Paulo e São João da Boa Vista; **+ adicionar cidade** inclui outra, e tocar e segurar tira da lista |
 | Usar o clima de uma cidade fixa | Digito **`clima Curitiba`** (ou outra cidade); **`clima`** sozinho volta para a localização do celular |
 | Bloquear o botão de apps recentes (\|\|\|) | Toco no aviso em branco acima da busca e ligo *Minimal: bloquear apps recentes* na Acessibilidade |
 | Receber só notificações dos favoritos | Toco no aviso em branco e permito o acesso do Minimal às notificações |
