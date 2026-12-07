@@ -15,6 +15,7 @@ só abre se você digitar o nome.
 | Encerrar a pausa antes da hora | Abro o app **Minimal** pela gaveta de apps do launcher normal |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
+| Fechar os apps abertos | Toco em **fechar apps abertos** (acima da busca) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*) e, ao sair, o bloqueio volta |
 | Abrir notificações e ajustes rápidos (Wi-Fi, brilho) | Deslizo o dedo para baixo em qualquer lugar da tela |
 | Ver o clima | Toco na linha "clima" abaixo da data e permito a localização; tocando de novo vejo a previsão por hora e dos próximos dias |
 | Usar o clima de uma cidade fixa | Digito **`clima Curitiba`** (ou outra cidade); **`clima`** sozinho volta para a localização do celular |

@@ -41,6 +41,27 @@ public class BloqueioRecentes extends AccessibilityService {
     }
 
     /**
+     * Até quando a tela de recentes está liberada (relógio de
+     * SystemClock.elapsedRealtime), para o usuário fechar os apps abertos.
+     */
+    private static volatile long liberadoAte;
+    private static final long LIBERACAO_MAXIMA_MS = 2 * 60_000;
+
+    /**
+     * Abre a tela de apps recentes sem bloqueá-la, para fechar apps (no Samsung,
+     * botão "Fechar todos"). O bloqueio volta assim que se sai dela.
+     * @return false se o serviço não estiver ligado.
+     */
+    static boolean abrirRecentesParaFechar() {
+        BloqueioRecentes s = ligado;
+        if (s == null) return false;
+        liberadoAte = SystemClock.elapsedRealtime() + LIBERACAO_MAXIMA_MS;
+        if (s.performGlobalAction(GLOBAL_ACTION_RECENTS)) return true;
+        liberadoAte = 0;
+        return false;
+    }
+
+    /**
      * Abre o painel de notificações e ajustes rápidos (Wi-Fi, brilho...).
      * @return false se o serviço não estiver ligado.
      */
@@ -59,25 +80,41 @@ public class BloqueioRecentes extends AccessibilityService {
         KeyguardManager bloqueio = getSystemService(KeyguardManager.class);
         if (bloqueio != null && bloqueio.isKeyguardLocked()) return;
         CharSequence pacote = evento.getPackageName();
-        if (pacote == null || pacote.toString().equals(getPackageName())) return;
-        if (!ehRecentes(pacote.toString(), evento.getClassName())) return;
+        if (pacote == null) return;
+        String p = pacote.toString();
+        boolean recentes = ehRecentes(p, evento.getClassName());
+
+        if (liberadoAte > 0) {
+            boolean dentroDoPrazo = SystemClock.elapsedRealtime() < liberadoAte;
+            // Sair dos recentes (para o Minimal ou para um app) encerra a liberação;
+            // a interface do sistema e o próprio launcher não contam como saída.
+            boolean saiu = !recentes && !p.equals("com.android.systemui")
+                    && !launchers().contains(p);
+            if (dentroDoPrazo && !saiu) return;
+            liberadoAte = 0;
+        }
+
+        if (p.equals(getPackageName()) || !recentes) return;
         if (!Estado.ativo(this)) return;
         performGlobalAction(GLOBAL_ACTION_HOME);
     }
 
     /**
-     * Desde o Android 10 a tela de recentes pertence ao launcher original
+     * Desde o Android 10 a tela de recentes é uma activity do launcher original
      * (com.android.quickstep.RecentsActivity), mesmo com outro launcher como
-     * padrão; antes disso pertencia à interface do sistema. Com o Minimal no
-     * comando, nenhuma janela do launcher original tem motivo para aparecer.
+     * padrão; antes disso pertencia à interface do sistema.
+     *
+     * Só conta a activity de recentes, não qualquer janela do launcher: alguns
+     * celulares abrem janelas dele quando um app entra em tela cheia ou gira,
+     * e bloqueá-las tirava o usuário do vídeo.
      */
     private boolean ehRecentes(String pacote, CharSequence classe) {
+        if (classe == null) return false;
+        boolean nomeDeRecentes = classe.toString().toLowerCase(Locale.ROOT).contains("recents");
+        if (!nomeDeRecentes) return false;
         // A interface do sistema também é dona do painel de notificações e dos
         // ajustes rápidos: só antes do Android 10 ela tem uma tela de recentes.
-        if (pacote.equals("com.android.systemui")) {
-            return Build.VERSION.SDK_INT < 29 && classe != null
-                    && classe.toString().toLowerCase(Locale.ROOT).contains("recents");
-        }
+        if (pacote.equals("com.android.systemui")) return Build.VERSION.SDK_INT < 29;
         return launchers().contains(pacote);
     }
 

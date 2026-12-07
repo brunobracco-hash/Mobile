@@ -126,6 +126,7 @@ public class MainActivity extends Activity {
     private GestureDetector gestos;
     private EditText busca;
     private Runnable primeiraAcao;
+    private TextView fecharApps;
 
     // ------------------------------------------------------------------ ciclo de vida
 
@@ -313,6 +314,16 @@ public class MainActivity extends Activity {
         aviso.setPadding(0, 0, 0, dp(8));
         raiz.addView(aviso);
 
+        fecharApps = new TextView(this);
+        fecharApps.setText("fechar apps abertos");
+        fecharApps.setTextColor(CINZA);
+        fecharApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        fecharApps.setPadding(0, dp(8), 0, dp(8));
+        fecharApps.setBackgroundResource(fundoClicavel());
+        fecharApps.setOnClickListener(v -> fecharAppsAbertos());
+        raiz.addView(fecharApps, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         busca = new EditText(this);
         busca.setHint("buscar app");
         busca.setHintTextColor(0xFF555555);
@@ -398,6 +409,7 @@ public class MainActivity extends Activity {
 
         String consulta = normalizar(busca.getText().toString().trim());
         List<Linha> linhas = consulta.isEmpty() ? favoritos() : resultados(consulta);
+        fecharApps.setVisibility(consulta.isEmpty() ? View.VISIBLE : View.GONE);
 
         if (consulta.isEmpty() && linhas.isEmpty() && appsCarregados) {
             TextView ajuda = new TextView(this);
@@ -622,6 +634,26 @@ public class MainActivity extends Activity {
 
     private void salvarFavoritos(List<String> favs) {
         prefs.edit().putString(KEY_FAVORITOS, String.join("\n", favs)).apply();
+    }
+
+    // ------------------------------------------------------------------ fechar apps
+
+    /**
+     * Abre a tela de apps recentes com o bloqueio suspenso, para fechar o que
+     * estiver aberto. Um app comum não pode fechar outros apps de verdade (tirá-los
+     * da lista de recentes é coisa do sistema), então o caminho é abrir a tela do
+     * próprio Android. O bloqueio volta assim que se sai dela.
+     */
+    private void fecharAppsAbertos() {
+        limparBusca();
+        if (BloqueioRecentes.abrirRecentesParaFechar()) {
+            Toast.makeText(this, "Deslize os apps para fechar, ou toque em \u201cFechar "
+                    + "todos\u201d. Ao sair daqui, o bloqueio volta.", Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, "O bloqueio de recentes est\u00e1 desligado: toque no "
+                    + "bot\u00e3o ||| para ver e fechar os apps abertos.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     // ------------------------------------------------------------------ clima
@@ -876,6 +908,11 @@ public class MainActivity extends Activity {
             int finalMin = Math.max(1, Math.min(minutos, PAUSA_MAXIMA_MIN));
             linhas.add(new Linha("pausar o Minimal por " + descreverMinutos(finalMin),
                     () -> pausar(finalMin), null));
+        }
+
+        if (consulta.length() >= 3 && ("fechar".startsWith(consulta)
+                || consulta.startsWith("fechar "))) {
+            linhas.add(new Linha("fechar apps abertos", this::fecharAppsAbertos, null));
         }
 
         if (consulta.equals("clima")) {
