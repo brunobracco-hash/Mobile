@@ -30,6 +30,7 @@ final class Estado {
     static final String KEY_FAVORITOS = "favoritos";
     static final String KEY_PAUSA_ATE = "pausa_ate";
     static final String KEY_BLOQUEIO_ATE = "bloqueio_ate";
+    static final String KEY_SILENCIO = "silencio_total";
 
     private Estado() { }
 
@@ -50,6 +51,11 @@ final class Estado {
     /** Está num bloqueio ainda em vigor: só ligações e o telefone funcionam. */
     static boolean bloqueado(Context c) {
         return bloqueioAte(c) > System.currentTimeMillis();
+    }
+
+    /** Botão "silenciar": nenhuma notificação passa, nem dos favoritos (só ligações e alarmes). */
+    static boolean silencioTotal(Context c) {
+        return prefs(c).getBoolean(KEY_SILENCIO, false);
     }
 
     /** O app de telefone padrão (discador), ou null. */

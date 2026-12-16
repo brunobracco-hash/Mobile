@@ -17,7 +17,9 @@ só abre se você digitar o nome.
 | Bloquear tudo por um tempo | Digito **`bloquear 20 min`** (ou `bloquear 1h`; padrão 30 min, máximo 12 h): só ligações, telefone e alarmes funcionam até o fim, sem como desfazer antes — nem com `pausa` |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
-| Fechar os apps abertos | Toco em **fechar apps abertos** (acima da busca) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*). Tocar num app ali não o abre: volta ao Minimal |
+| Ver o tempo de tela de hoje | Olho o círculo no canto direito, ao lado do relógio (toco nele para o total em horas e minutos). Conta do desbloqueio até a tela apagar e zera à meia-noite |
+| Silenciar todas as notificações | Toco em **🔔 só favoritos** (acima da busca, à direita): vira **🔕 tudo silenciado** e nenhuma notificação passa, nem dos favoritos — só ligações e alarmes. Tocar de novo volta ao normal |
+| Fechar os apps abertos | Toco em **fechar apps** (acima da busca, à esquerda) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*). Tocar num app ali não o abre: volta ao Minimal |
 | Abrir notificações e ajustes rápidos (Wi-Fi, brilho) | Deslizo o dedo para baixo em qualquer lugar da tela |
 | Ver o clima | Toco na linha "clima" abaixo da data e permito a localização; tocando de novo vejo a previsão por hora e dos próximos dias |
 | Ver o clima de outras cidades | Na janela do clima aparecem Campinas, São Paulo e São João da Boa Vista; **+ adicionar cidade** inclui outra, e tocar e segurar tira da lista |

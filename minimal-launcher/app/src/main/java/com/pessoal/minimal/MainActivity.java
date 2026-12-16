@@ -14,6 +14,7 @@ import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -134,6 +135,9 @@ public class MainActivity extends Activity {
     private EditText busca;
     private Runnable primeiraAcao;
     private TextView fecharApps;
+    private TextView tempoDeTela;
+    private TextView silencio;
+    private LinearLayout rodape;
 
     // ------------------------------------------------------------------ ciclo de vida
 
@@ -157,6 +161,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        principal.removeCallbacks(atualizarTempoDeTela);
+        atualizarTempoDeTela.run();
         carregarApps();
         desenhar();
         atualizarClima(false);
@@ -255,6 +261,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        principal.removeCallbacks(atualizarTempoDeTela);
         limparBusca();
     }
 
@@ -287,14 +294,37 @@ public class MainActivity extends Activity {
         hora.setTextSize(TypedValue.COMPLEX_UNIT_SP, 56);
         hora.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
         hora.setOnClickListener(v -> abrir(new Intent(AlarmClock.ACTION_SHOW_ALARMS)));
-        raiz.addView(hora);
+
+        // Topo: relógio e data à esquerda, círculo do tempo de tela à direita.
+        LinearLayout topo = new LinearLayout(this);
+        topo.setOrientation(LinearLayout.HORIZONTAL);
+        topo.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout esquerda = new LinearLayout(this);
+        esquerda.setOrientation(LinearLayout.VERTICAL);
+        topo.addView(esquerda, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        esquerda.addView(hora);
 
         TextClock data = new TextClock(this);
         data.setFormat24Hour("EEEE, d 'de' MMMM");
         data.setFormat12Hour("EEEE, d 'de' MMMM");
         data.setTextColor(CINZA);
         data.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        raiz.addView(data);
+        esquerda.addView(data);
+
+        tempoDeTela = new TextView(this);
+        tempoDeTela.setGravity(Gravity.CENTER);
+        tempoDeTela.setTextColor(BRANCO);
+        tempoDeTela.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tempoDeTela.setLineSpacing(0, 0.9f);
+        GradientDrawable circulo = new GradientDrawable();
+        circulo.setShape(GradientDrawable.OVAL);
+        circulo.setStroke(dp(2), 0xFF5A5A5A);
+        circulo.setColor(Color.TRANSPARENT);
+        tempoDeTela.setBackground(circulo);
+        tempoDeTela.setOnClickListener(v -> explicarTempoDeTela());
+        topo.addView(tempoDeTela, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        raiz.addView(topo);
 
         clima = new TextView(this);
         clima.setTextColor(CINZA);
@@ -322,14 +352,27 @@ public class MainActivity extends Activity {
         raiz.addView(aviso);
 
         fecharApps = new TextView(this);
-        fecharApps.setText("fechar apps abertos");
+        fecharApps.setText("fechar apps");
         fecharApps.setTextColor(CINZA);
         fecharApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         fecharApps.setPadding(0, dp(8), 0, dp(8));
         fecharApps.setBackgroundResource(fundoClicavel());
         fecharApps.setOnClickListener(v -> fecharAppsAbertos());
-        raiz.addView(fecharApps, new LinearLayout.LayoutParams(
+
+        silencio = new TextView(this);
+        silencio.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        silencio.setPadding(dp(12), dp(8), 0, dp(8));
+        silencio.setBackgroundResource(fundoClicavel());
+        silencio.setOnClickListener(v -> alternarSilencio());
+
+        // Rodapé: "fechar apps abertos" à esquerda, silenciar à direita.
+        rodape = new LinearLayout(this);
+        rodape.setOrientation(LinearLayout.HORIZONTAL);
+        rodape.addView(fecharApps, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rodape.addView(silencio, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        raiz.addView(rodape);
 
         busca = new EditText(this);
         busca.setHint("buscar app");
@@ -417,7 +460,8 @@ public class MainActivity extends Activity {
 
         String consulta = normalizar(busca.getText().toString().trim());
         List<Linha> linhas = consulta.isEmpty() ? favoritos() : resultados(consulta);
-        fecharApps.setVisibility(consulta.isEmpty() ? View.VISIBLE : View.GONE);
+        rodape.setVisibility(consulta.isEmpty() ? View.VISIBLE : View.GONE);
+        mostrarSilencio();
 
         if (consulta.isEmpty() && linhas.isEmpty() && appsCarregados) {
             TextView ajuda = new TextView(this);
@@ -685,6 +729,74 @@ public class MainActivity extends Activity {
 
     private void salvarFavoritos(List<String> favs) {
         prefs.edit().putString(KEY_FAVORITOS, String.join("\n", favs)).apply();
+    }
+
+    // ------------------------------------------------------------------ tempo de tela
+
+    /** Atualiza o círculo agora e de novo a cada 20 s, enquanto a tela estiver visível. */
+    private final Runnable atualizarTempoDeTela = new Runnable() {
+        @Override
+        public void run() {
+            mostrarTempoDeTela();
+            principal.postDelayed(this, 20_000);
+        }
+    };
+
+    private void mostrarTempoDeTela() {
+        if (tempoDeTela == null) return;
+        if (!Estado.bloqueioDeRecentesLigado(this)) {
+            // Quem conta é o serviço de acessibilidade; sem ele não há número.
+            tempoDeTela.setText("\u2013\nhoje");
+            return;
+        }
+        String total = TempoDeTela.formatar(TempoDeTela.hoje(this, System.currentTimeMillis()));
+        // "37 min" vira "37\nmin"; "2h05" ganha "hoje" embaixo.
+        tempoDeTela.setText(total.endsWith(" min")
+                ? total.replace(" min", "\nmin") : total + "\nhoje");
+    }
+
+    private void explicarTempoDeTela() {
+        String texto;
+        if (!Estado.bloqueioDeRecentesLigado(this)) {
+            texto = "O tempo de tela \u00e9 contado pelo bloqueio de apps recentes, "
+                    + "que est\u00e1 desligado. Ligue-o pelo aviso acima da busca.";
+        } else {
+            long ms = TempoDeTela.hoje(this, System.currentTimeMillis());
+            long min = ms / 60_000;
+            String duracao = min < 60 ? min + " min"
+                    : (min / 60) + " h " + (min % 60) + " min";
+            texto = "Tempo de tela hoje: " + duracao + ".\n\nConta do desbloqueio at\u00e9 a "
+                    + "tela apagar, em qualquer app, e zera \u00e0 meia-noite.";
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Tempo de tela")
+                .setMessage(texto)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ silenciar tudo
+
+    private void mostrarSilencio() {
+        boolean ligado = Estado.silencioTotal(this);
+        silencio.setText(ligado ? "\ud83d\udd15 tudo silenciado" : "\ud83d\udd14 s\u00f3 favoritos");
+        silencio.setTextColor(ligado ? BRANCO : CINZA);
+    }
+
+    private void alternarSilencio() {
+        if (!Estado.filtroDeNotificacoesLigado(this)) {
+            ligarFiltroDeNotificacoes();
+            return;
+        }
+        boolean ligar = !Estado.silencioTotal(this);
+        prefs.edit().putBoolean(Estado.KEY_SILENCIO, ligar).apply();
+        if (ligar) FiltroNotificacoes.refiltrar(); // limpa também o que já está na barra
+        mostrarSilencio();
+        Toast.makeText(this, ligar
+                ? "Nenhuma notifica\u00e7\u00e3o passa agora, nem dos favoritos "
+                        + "(s\u00f3 liga\u00e7\u00f5es e alarmes)."
+                : "Voltaram as notifica\u00e7\u00f5es dos apps da tela inicial.",
+                Toast.LENGTH_SHORT).show();
     }
 
     // ------------------------------------------------------------------ fechar apps
