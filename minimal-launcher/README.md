@@ -17,7 +17,7 @@ só abre se você digitar o nome.
 | Bloquear tudo por um tempo | Digito **`bloquear 20 min`** (ou `bloquear 1h`; padrão 30 min, máximo 12 h): só ligações, telefone e alarmes funcionam até o fim, sem como desfazer antes — nem com `pausa` |
 | Desativar de vez | Digito **`desativar`** e escolho outro app de tela inicial |
 | Ver os alarmes | Toco no relógio |
-| Ver o tempo de tela de hoje | Olho o círculo no canto direito, ao lado do relógio (toco nele para o total em horas e minutos). Conta do desbloqueio até a tela apagar e zera à meia-noite |
+| Ver o tempo de tela de hoje | Olho o círculo no canto direito, ao lado do relógio. Na primeira vez toco nele e permito o **Acesso ao uso** ao Minimal. Conta o tempo com a tela acesa e desbloqueada, lido do registro do próprio Android, e zera à meia-noite |
 | Silenciar todas as notificações | Toco em **🔔 só favoritos** (à esquerda, acima da busca): vira **🔕 tudo silenciado** e nenhuma notificação passa, nem dos favoritos — só ligações e alarmes. Tocar de novo volta ao normal |
 | Fechar os apps abertos | Toco em **fechar apps** (no canto direito, acima da busca) ou digito **`fechar`**: abre a tela de recentes do Android, liberada; fecho os apps (ou *Fechar todos*). Tocar num app ali não o abre: volta ao Minimal |
 | Abrir notificações e ajustes rápidos (Wi-Fi, brilho) | Deslizo o dedo para baixo em qualquer lugar da tela |

@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Abrir o painel de notificações ao deslizar para baixo na tela inicial. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- Tempo de tela: ler o registro de uso do Android (o usuário libera em "Acesso ao uso"). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
     <!-- Android 11+: sem isto o launcher não enxerga os apps instalados. -->
     <queries>

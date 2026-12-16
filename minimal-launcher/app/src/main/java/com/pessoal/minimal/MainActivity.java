@@ -750,35 +750,51 @@ public class MainActivity extends Activity {
 
     private void mostrarTempoDeTela() {
         if (tempoDeTela == null) return;
-        if (!Estado.bloqueioDeRecentesLigado(this)) {
-            // Quem conta é o serviço de acessibilidade; sem ele não há número.
-            tempoDeTela.setText("\u2013\nhoje");
+        long ms = TempoDeTela.hoje(this, System.currentTimeMillis());
+        if (ms < 0) {
+            // Sem "Acesso ao uso" o Android não mostra o registro de uso ao Minimal.
+            tempoDeTela.setText("tempo\nde tela");
+            tempoDeTela.setTextColor(CINZA);
             return;
         }
-        String total = TempoDeTela.formatar(TempoDeTela.hoje(this, System.currentTimeMillis()));
+        tempoDeTela.setTextColor(BRANCO);
+        String total = TempoDeTela.formatar(ms);
         // "37 min" vira "37\nmin"; "2h05" ganha "hoje" embaixo.
         tempoDeTela.setText(total.endsWith(" min")
                 ? total.replace(" min", "\nmin") : total + "\nhoje");
     }
 
     private void explicarTempoDeTela() {
-        String texto;
-        if (!Estado.bloqueioDeRecentesLigado(this)) {
-            texto = "O tempo de tela \u00e9 contado pelo bloqueio de apps recentes, "
-                    + "que est\u00e1 desligado. Ligue-o pelo aviso acima da busca.";
+        AlertDialog.Builder b = new AlertDialog.Builder(this,
+                android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Tempo de tela");
+        long ms = TempoDeTela.hoje(this, System.currentTimeMillis());
+        if (ms < 0) {
+            b.setMessage("Para contar o tempo de tela, o Minimal l\u00ea o registro de uso "
+                    + "que o pr\u00f3prio Android guarda (o mesmo do Bem-estar digital).\n\n"
+                    + "Na pr\u00f3xima tela, toque em \u201cMinimal\u201d e ligue "
+                    + "\u201cPermitir acesso ao uso\u201d.")
+                    .setPositiveButton("Abrir ajuste", (d, w) -> abrirAcessoAoUso())
+                    .setNegativeButton("Agora n\u00e3o", null);
         } else {
-            long ms = TempoDeTela.hoje(this, System.currentTimeMillis());
             long min = ms / 60_000;
             String duracao = min < 60 ? min + " min"
                     : (min / 60) + " h " + (min % 60) + " min";
-            texto = "Tempo de tela hoje: " + duracao + ".\n\nConta do desbloqueio at\u00e9 a "
-                    + "tela apagar, em qualquer app, e zera \u00e0 meia-noite.";
+            b.setMessage("Tempo de tela hoje: " + duracao + ".\n\nConta o tempo com a tela "
+                    + "acesa e desbloqueada, em qualquer app, e zera \u00e0 meia-noite.")
+                    .setPositiveButton("OK", null);
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Tempo de tela")
-                .setMessage(texto)
-                .setPositiveButton("OK", null)
-                .show();
+        b.show();
+    }
+
+    private void abrirAcessoAoUso() {
+        // Alguns celulares abrem direto na página do Minimal; os outros, na lista.
+        Intent direto = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null));
+        try {
+            startActivity(direto.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            abrir(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        }
     }
 
     // ------------------------------------------------------------------ silenciar tudo

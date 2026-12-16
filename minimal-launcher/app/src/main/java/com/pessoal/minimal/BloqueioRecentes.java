@@ -38,36 +38,15 @@ public class BloqueioRecentes extends AccessibilityService {
     private Set<String> permitidos;
     private long permitidosLidosEm;
 
-    /**
-     * Ouve a tela acender, desbloquear e apagar, enquanto o serviço estiver
-     * ligado: conta o tempo de tela e volta ao Minimal quando a tela apaga.
-     */
+    /** Ouve a tela apagar, enquanto o serviço estiver ligado, para voltar ao Minimal. */
     private final BroadcastReceiver telaApagou = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent intent) {
-            long agora = System.currentTimeMillis();
-            String acao = intent.getAction();
-            if (Intent.ACTION_SCREEN_OFF.equals(acao)) {
-                TempoDeTela.parar(c, agora);
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                 voltarAoInicioComTelaApagada();
-            } else if (Intent.ACTION_USER_PRESENT.equals(acao)) {
-                TempoDeTela.iniciar(c, agora);
-            } else if (Intent.ACTION_SCREEN_ON.equals(acao) && !telaBloqueada()) {
-                // Celular sem senha/padrão: não há "desbloqueio", conta ao acender.
-                TempoDeTela.iniciar(c, agora);
             }
         }
     };
-
-    private boolean telaBloqueada() {
-        KeyguardManager km = getSystemService(KeyguardManager.class);
-        return km != null && km.isKeyguardLocked();
-    }
-
-    private boolean telaEmUso() {
-        PowerManager pm = getSystemService(PowerManager.class);
-        return pm != null && pm.isInteractive() && !telaBloqueada();
-    }
     private boolean ouvindoTela;
 
     @Override
@@ -75,9 +54,6 @@ public class BloqueioRecentes extends AccessibilityService {
         super.onServiceConnected();
         ligado = this;
         IntentFilter filtro = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        filtro.addAction(Intent.ACTION_SCREEN_ON);
-        filtro.addAction(Intent.ACTION_USER_PRESENT);
-        TempoDeTela.retomar(this, System.currentTimeMillis(), telaEmUso());
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(telaApagou, filtro, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -164,7 +140,6 @@ public class BloqueioRecentes extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent evento) {
         if (evento.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        TempoDeTela.visto(this, System.currentTimeMillis());
         // Tela apagada ou bloqueada: não há recentes para fechar, e apertar
         // "início" nessa hora poderia acender a tela à toa.
         PowerManager energia = getSystemService(PowerManager.class);
