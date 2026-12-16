@@ -2,6 +2,11 @@ package com.pessoal.minimal;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -17,6 +22,9 @@ import java.util.Set;
  * Um app comum não consegue desligar esse botão; um serviço de acessibilidade
  * consegue ver qual janela abriu e apertar "início" no lugar do usuário.
  * Só age enquanto o Minimal é a tela inicial e não está em pausa.
+ *
+ * Também traz o Minimal para a frente quando a tela apaga, para que o celular
+ * desbloqueie nele, e não no app que estava aberto.
  */
 public class BloqueioRecentes extends AccessibilityService {
 
@@ -30,16 +38,70 @@ public class BloqueioRecentes extends AccessibilityService {
     private Set<String> permitidos;
     private long permitidosLidosEm;
 
+    /** Ouve a tela apagar; registrado enquanto o serviço estiver ligado. */
+    private final BroadcastReceiver telaApagou = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            voltarAoInicioComTelaApagada();
+        }
+    };
+    private boolean ouvindoTela;
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         ligado = this;
+        IntentFilter filtro = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(telaApagou, filtro, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(telaApagou, filtro);
+        }
+        ouvindoTela = true;
     }
 
     @Override
     public void onDestroy() {
         if (ligado == this) ligado = null;
+        if (ouvindoTela) {
+            try {
+                unregisterReceiver(telaApagou);
+            } catch (IllegalArgumentException e) {
+                // já tinha sido removido
+            }
+            ouvindoTela = false;
+        }
         super.onDestroy();
+    }
+
+    /**
+     * Com a tela já apagada, abre o Minimal por baixo do bloqueio de tela. Abrir
+     * a activity (em vez de "apertar início") não acende a tela; um serviço de
+     * acessibilidade ligado tem permissão do Android para abrir telas assim.
+     */
+    private void voltarAoInicioComTelaApagada() {
+        if (!Estado.ativo(this)) return;
+        // Em ligação (inclusive pelo WhatsApp), o sensor de proximidade apaga a
+        // tela encostada no rosto: o app da ligação precisa continuar na frente.
+        AudioManager audio = getSystemService(AudioManager.class);
+        if (audio != null) {
+            int modo = audio.getMode();
+            if (modo == AudioManager.MODE_IN_CALL
+                    || modo == AudioManager.MODE_IN_COMMUNICATION
+                    || modo == AudioManager.MODE_RINGTONE) {
+                return;
+            }
+        }
+        liberadoAte = 0;
+        Intent inicio = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME)
+                .setClass(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try {
+            startActivity(inicio);
+        } catch (RuntimeException e) {
+            // Se o Android recusar, fica como antes: abre no último app.
+        }
     }
 
     /**

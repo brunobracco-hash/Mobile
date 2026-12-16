@@ -47,6 +47,11 @@ lembrar de reativar.
   a cada segundo, o que fazia a tela acender e apagar sem parar. Elas só voltam
   depois de 30 dias ou se o celular reiniciar (e aí são escondidas de novo).
 
+- **Ao apagar a tela:** o mesmo serviço de acessibilidade traz o Minimal para a
+  frente assim que a tela apaga, então o celular desbloqueia nele, e não no último
+  app aberto. Durante ligações (inclusive de WhatsApp) isso não acontece, para não
+  tirar a tela da ligação quando o sensor de proximidade apaga a tela.
+
 Os dois bloqueios ficam desligados durante a `pausa` e sempre que o Minimal não for
 a tela inicial.
 
