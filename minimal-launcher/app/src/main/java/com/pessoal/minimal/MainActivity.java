@@ -361,18 +361,24 @@ public class MainActivity extends Activity {
 
         silencio = new TextView(this);
         silencio.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        silencio.setPadding(dp(12), dp(8), 0, dp(8));
+        silencio.setPadding(0, dp(8), dp(12), dp(8));
         silencio.setBackgroundResource(fundoClicavel());
         silencio.setOnClickListener(v -> alternarSilencio());
 
-        // Rodapé: "fechar apps abertos" à esquerda, silenciar à direita.
+        // Rodapé: silenciar à esquerda, "fechar apps" no canto direito, com um
+        // respiro antes da busca para não tocar num querendo tocar no outro.
+        fecharApps.setPadding(dp(12), dp(8), 0, dp(8));
         rodape = new LinearLayout(this);
         rodape.setOrientation(LinearLayout.HORIZONTAL);
-        rodape.addView(fecharApps, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         rodape.addView(silencio, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        raiz.addView(rodape);
+        rodape.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1f));
+        rodape.addView(fecharApps, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams espacoRodape = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        espacoRodape.bottomMargin = dp(20);
+        raiz.addView(rodape, espacoRodape);
 
         busca = new EditText(this);
         busca.setHint("buscar app");
